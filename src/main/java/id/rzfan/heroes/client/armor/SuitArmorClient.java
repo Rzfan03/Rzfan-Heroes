@@ -31,8 +31,14 @@ public final class SuitArmorClient {
 
     @SubscribeEvent
     public static void registerLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {
-        event.registerLayerDefinition(SuitArmorModels.WIDE, SuitArmorModels::createWide);
-        event.registerLayerDefinition(SuitArmorModels.SLIM, SuitArmorModels::createSlim);
+        event.registerLayerDefinition(SuitArmorModels.WIDE_BODY,
+                () -> SuitArmorModels.createWide(SuitArmorModels.BODY_DEFORMATION));
+        event.registerLayerDefinition(SuitArmorModels.WIDE_HEAD,
+                () -> SuitArmorModels.createWide(SuitArmorModels.HEAD_DEFORMATION));
+        event.registerLayerDefinition(SuitArmorModels.SLIM_BODY,
+                () -> SuitArmorModels.createSlim(SuitArmorModels.BODY_DEFORMATION));
+        event.registerLayerDefinition(SuitArmorModels.SLIM_HEAD,
+                () -> SuitArmorModels.createSlim(SuitArmorModels.HEAD_DEFORMATION));
     }
 
     @SubscribeEvent
@@ -52,8 +58,10 @@ public final class SuitArmorClient {
                                                        HumanoidModel<?> originalModel) {
             boolean slim = entity instanceof AbstractClientPlayer player
                     && player.getSkin().model() == PlayerSkin.Model.SLIM;
-            ModelPart part = Minecraft.getInstance().getEntityModels()
-                    .bakeLayer(slim ? SuitArmorModels.SLIM : SuitArmorModels.WIDE);
+            boolean head = slot == EquipmentSlot.HEAD;
+            ModelPart part = Minecraft.getInstance().getEntityModels().bakeLayer(
+                    slim ? (head ? SuitArmorModels.SLIM_HEAD : SuitArmorModels.SLIM_BODY)
+                            : (head ? SuitArmorModels.WIDE_HEAD : SuitArmorModels.WIDE_BODY));
             return new HumanoidArmorModel<>(part);
         }
     }

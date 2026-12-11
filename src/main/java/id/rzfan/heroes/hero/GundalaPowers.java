@@ -19,7 +19,9 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Server-authoritative Gundala abilities. Three active skills, no passive power:
@@ -35,6 +37,10 @@ public final class GundalaPowers {
     public static final String[] KEYS = {"fist", "hands", "storm"};
 
     private static final List<PendingStrike> PENDING = new ArrayList<>();
+
+    /** Anti-spam: rejection feedback at most once per second per player. */
+    private static final Map<UUID, Long> LAST_REJECT_TICK = new ConcurrentHashMap<>();
+    private static final long REJECT_THROTTLE_TICKS = 20L;
 
     public static void handleCast(ServerPlayer player, int ability) {
         if (ability < 0 || ability > STORM) {
@@ -259,6 +265,12 @@ public final class GundalaPowers {
     }
 
     private static void tell(ServerPlayer player, String key) {
+        long now = player.level().getGameTime();
+        Long last = LAST_REJECT_TICK.get(player.getUUID());
+        if (last != null && now - last < REJECT_THROTTLE_TICKS) {
+            return;
+        }
+        LAST_REJECT_TICK.put(player.getUUID(), now);
         Component message = Component.translatable(key);
         // Actionbar for the moment, chat so the reason stays readable afterwards.
         player.displayClientMessage(message, true);

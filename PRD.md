@@ -207,8 +207,10 @@ tanpa listrik; bar di tangan makin kuat mengikuti isi Daya; maksimum saat Daya p
   busur digambar di ruang lokal lengan. Depth test aktif.
 - Model armor suit mengikuti model pemain: lengan slim 3px vs wide 4px
   (`IClientItemExtensions` per item suit, definisi bersama di `SuitArmorModels`),
-  dengan inflate lapisan luar skin (0.25) agar costum ramping mengikuti skin asal,
-  bukan inflate armor vanilla. Semua suit hero berikutnya mewarisi ini.
+  dengan inflate selapis di atas outer layer skin (body 0.5 di atas jacket 0.25,
+  helmet 0.75 di atas hat 0.5) agar costum ramping mengikuti skin asal tapi tetap
+  terlihat di atas skin, bukan inflate armor vanilla. Semua suit hero berikutnya
+  mewarisi ini.
 - **FPS:** satu Mixin kecil yang menyisipkan gambar busur setelah lengan kanan digambar
   di `renderArmWithItem`, sehingga busur mewarisi bobbing & animasi pukulan persis.
   Depth test mati di jalur ini.
