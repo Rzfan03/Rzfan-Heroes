@@ -69,10 +69,8 @@ configurations {
 }
 
 dependencies {
-    // owo-lib: GUI framework + config
+    // owo-lib: GUI framework (screens, widgets, config)
     implementation "io.wispforest:owo-lib-neoforge:${owo_version}"
-    accessTransformer "io.wispforest:owo-lib-neoforge:${owo_version}"
-    interfaceInjectionData "io.wispforest:owo-lib-neoforge:${owo_version}"
 }
 
 // Expands gradle.properties values into neoforge.mods.toml
