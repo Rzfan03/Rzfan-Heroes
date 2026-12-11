@@ -34,7 +34,7 @@ public final class ModItems {
 
     /** Sancaka's notebook - opens the hero detail screen. */
     public static final DeferredHolder<Item, Item> SANCAKA_NOTES = REGISTRY.register("sancaka_notes",
-            () -> new Item(new Item.Properties().stacksTo(1)));
+            () -> new id.rzfan.heroes.item.SancakaNotesItem(new Item.Properties().stacksTo(1)));
 
     /**
      * Creative tab icon only. Registered because a tab icon must be an ItemStack;

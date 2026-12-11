@@ -1,8 +1,10 @@
 package id.rzfan.heroes.client.key;
 
 import id.rzfan.heroes.RzfanHeroes;
+import id.rzfan.heroes.client.hud.HeroHud;
 import id.rzfan.heroes.hero.GundalaPowers;
 import id.rzfan.heroes.network.AbilityPayload;
+import id.rzfan.heroes.network.HeroClientState;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -21,13 +23,36 @@ public final class KeyInputHandler {
             return;
         }
         if (ModKeyMappings.FIST.consumeClick()) {
-            PacketDistributor.sendToServer(new AbilityPayload(GundalaPowers.FIST));
+            cast(GundalaPowers.FIST, ModKeyMappings.FIST);
         }
         if (ModKeyMappings.HANDS.consumeClick()) {
-            PacketDistributor.sendToServer(new AbilityPayload(GundalaPowers.HANDS));
+            cast(GundalaPowers.HANDS, ModKeyMappings.HANDS);
         }
         if (ModKeyMappings.STORM.consumeClick()) {
-            PacketDistributor.sendToServer(new AbilityPayload(GundalaPowers.STORM));
+            cast(GundalaPowers.STORM, ModKeyMappings.STORM);
+        }
+    }
+
+    /** Send the intent, and shake the bar immediately if the local snapshot says no. */
+    private static void cast(int ability, net.minecraft.client.KeyMapping mapping) {
+        PacketDistributor.sendToServer(new AbilityPayload(ability));
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player == null || minecraft.level == null) {
+            return;
+        }
+        HeroClientState.Snapshot snapshot = HeroClientState.get(minecraft.player.getId());
+        if (snapshot == null || !snapshot.fullSet()) {
+            return;
+        }
+        long readyAt = switch (ability) {
+            case GundalaPowers.FIST -> snapshot.fistReadyAt();
+            case GundalaPowers.HANDS -> snapshot.handsReadyAt();
+            default -> snapshot.stormReadyAt();
+        };
+        boolean blocked = minecraft.level.getGameTime() < readyAt
+                || snapshot.daya() + 1.0E-4F < GundalaPowers.minDaya(ability);
+        if (blocked) {
+            HeroHud.deny();
         }
     }
 

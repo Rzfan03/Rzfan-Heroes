@@ -70,8 +70,10 @@ configurations {
 }
 
 dependencies {
-    // owo-lib: GUI framework (screens, widgets, config)
-    implementation "io.wispforest:owo-lib-neoforge:${owo_version}"
+    // owo-lib: the GUI framework. Embed it in our jar so the deploy step only has to
+    // drop a single file into the instance's mods folder. owo's own nested libraries
+    // (Endec, Jankson, ...) travel inside it.
+    jarJar(implementation("io.wispforest:owo-lib-neoforge:${owo_version}"))
 }
 
 // Expands gradle.properties values into neoforge.mods.toml

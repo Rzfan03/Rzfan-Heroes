@@ -2,6 +2,7 @@ package id.rzfan.heroes.hero;
 
 import id.rzfan.heroes.config.HeroesConfig;
 import id.rzfan.heroes.init.ModAttachments;
+import id.rzfan.heroes.network.HeroSync;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -70,7 +71,7 @@ public final class GundalaPowers {
         data.spendDaya(cost);
         setReadyAt(data, ability, now + cooldownTicks(ability));
         data.markCast(ability, now, castDuration(ability));
-        player.syncData(ModAttachments.HERO.get());
+        HeroSync.send(player);
     }
 
     private static boolean castFist(ServerPlayer player, HeroData data) {
@@ -101,6 +102,9 @@ public final class GundalaPowers {
         }
 
         float damage = (float) (HeroesConfig.FIST_DAMAGE.get() + 6.0D * data.charge());
+        if (player.getMainHandItem().isEmpty()) {
+            damage *= 1.25F;
+        }
         target.hurt(player.damageSources().lightningBolt(), damage);
         Vec3 push = target.position().subtract(player.position()).normalize().scale(0.45);
         target.push(push.x, 0.28, push.z);

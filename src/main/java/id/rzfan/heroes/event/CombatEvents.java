@@ -5,10 +5,15 @@ import id.rzfan.heroes.config.HeroesConfig;
 import id.rzfan.heroes.hero.HeroData;
 import id.rzfan.heroes.hero.HeroUtil;
 import id.rzfan.heroes.init.ModAttachments;
+import id.rzfan.heroes.network.HeroSync;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
@@ -39,7 +44,7 @@ public final class CombatEvents {
             data.markStruck(now);
             player.heal(HeroesConfig.STRIKE_HEAL.get().floatValue());
             player.clearFire();
-            player.syncData(ModAttachments.HERO.get());
+            HeroSync.send(player);
             return;
         }
 
@@ -58,7 +63,7 @@ public final class CombatEvents {
                 data.drainDaya(prevented * perDamage);
                 damage -= prevented;
                 event.setNewDamage(damage);
-                player.syncData(ModAttachments.HERO.get());
+                HeroSync.send(player);
             }
         }
 
@@ -70,9 +75,22 @@ public final class CombatEvents {
                 && now >= data.fatalReadyAt()) {
             data.spendDaya(cost);
             data.setFatalReadyAt(now + HeroesConfig.FATAL_SAVE_COOLDOWN_TICKS.get());
-            player.syncData(ModAttachments.HERO.get());
+            HeroSync.send(player);
             event.setNewDamage(Math.max(0.0F, player.getHealth() - 4.0F));
+            burst(player);
         }
+    }
+
+    /** Visual-only lightning burst at the player, so Fatal Save reads on screen. */
+    private static void burst(ServerPlayer player) {
+        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(player.serverLevel());
+        if (bolt != null) {
+            bolt.moveTo(player.position());
+            bolt.setVisualOnly(true);
+            player.serverLevel().addFreshEntity(bolt);
+        }
+        player.level().playSound(null, player.blockPosition(), SoundEvents.LIGHTNING_BOLT_IMPACT,
+                SoundSource.PLAYERS, 0.9F, 1.5F);
     }
 
     private CombatEvents() {

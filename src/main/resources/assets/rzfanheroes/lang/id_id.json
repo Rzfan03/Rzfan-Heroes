@@ -1,5 +1,6 @@
 {
   "itemGroup.rzfanheroes": "Rzfan's Heroes",
+  "creativetab.rzfanheroes.main": "Rzfan's Heroes",
   "item.rzfanheroes.gundala_helmet": "Helm Gundala",
   "item.rzfanheroes.gundala_chestplate": "Baju Zirah Gundala",
   "item.rzfanheroes.gundala_leggings": "Celana Zirah Gundala",
@@ -23,6 +24,11 @@
   "hud.rzfanheroes.full": "DAYA PENUH",
   "hud.rzfanheroes.hero": "GUNDALA",
   "hud.rzfanheroes.passive": "PASIF",
+  "hud.rzfanheroes.strike_hint": "Tersambar petir untuk mengisi Daya",
+  "hud.rzfanheroes.gain": "+50 DAYA",
+  "hud.rzfanheroes.cost": "%s DAYA",
+  "hud.rzfanheroes.ready": "SIAP",
+  "hud.rzfanheroes.low": "KURANG",
 
   "hud.rzfanheroes.skill.fist": "Pukulan Petir",
   "hud.rzfanheroes.skill.hands": "Sambaran Dua Tangan",
@@ -30,8 +36,23 @@
   "hud.rzfanheroes.passive.absorb": "Serapan Petir",
   "hud.rzfanheroes.passive.fall": "Fall Recovery",
   "hud.rzfanheroes.passive.fatal": "Fatal Save",
+  "hud.rzfanheroes.passive.absorb.desc": "Sambaran petir diserap: tanpa cedera, dan mengisi Daya.",
+  "hud.rzfanheroes.passive.fall.desc": "Damage jatuh diredam dengan Daya. Tanpa Daya, tidak berfungsi.",
+  "hud.rzfanheroes.passive.fatal.desc": "Serangan mematikan ditahan di 2 hati dengan biaya 50 Daya, sekali per 60 detik.",
 
-  "config.rzfanheroes.showPowerBar": "Tampilkan bar Daya",
-  "config.rzfanheroes.showSkillPanel": "Tampilkan panel skill hero",
-  "config.rzfanheroes.showEmblem": "Tampilkan logo Gundala di bawah bar"
+  "screen.rzfanheroes.title": "RZFAN'S HEROES",
+  "screen.rzfanheroes.subtitle": "/ GUNDALA",
+  "screen.rzfanheroes.close": "TUTUP",
+  "screen.rzfanheroes.hud": "HUD: ON",
+  "screen.rzfanheroes.hud_state": "PANEL SKILL",
+  "screen.rzfanheroes.set": "SETELAN",
+  "screen.rzfanheroes.actives": "KEMAMPUAN AKTIF",
+  "screen.rzfanheroes.meta": "%s DAYA  /  %.1f detik cooldown",
+  "screen.rzfanheroes.part.helmet": "Helm",
+  "screen.rzfanheroes.part.chest": "Baju Zirah",
+  "screen.rzfanheroes.part.legs": "Celana Zirah",
+  "screen.rzfanheroes.part.feet": "Sepatu",
+  "screen.rzfanheroes.desc.fist": "Satu pukulan bermuatan. Jangkauan pendek, hantaman keras, target melambat sebentar.",
+  "screen.rzfanheroes.desc.hands": "Sinar petir dari kedua tangan kosong, menyapu semua musuh di kerucut sempit.",
+  "screen.rzfanheroes.desc.storm": "Petir menghantam di sekelilingmu, membuat semua musuh terdekat terhuyung."
 }

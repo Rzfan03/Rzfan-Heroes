@@ -17,6 +17,12 @@ public final class HeroUtil {
                 && entity.getItemBySlot(EquipmentSlot.FEET).is(ModItems.GUNDALA_BOOTS.get());
     }
 
+    /** True when the slot is one of the four suit slots. */
+    public static boolean isSuitSlot(EquipmentSlot slot) {
+        return slot == EquipmentSlot.HEAD || slot == EquipmentSlot.CHEST
+                || slot == EquipmentSlot.LEGS || slot == EquipmentSlot.FEET;
+    }
+
     /** Hostile mobs only: never players, villagers or tamed pets. */
     public static boolean isValidTarget(LivingEntity candidate) {
         if (!(candidate instanceof Mob mob) || !(mob instanceof Enemy)) {

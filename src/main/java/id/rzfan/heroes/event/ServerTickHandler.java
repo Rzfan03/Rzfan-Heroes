@@ -4,7 +4,9 @@ import id.rzfan.heroes.RzfanHeroes;
 import id.rzfan.heroes.config.HeroesConfig;
 import id.rzfan.heroes.hero.GundalaPowers;
 import id.rzfan.heroes.hero.HeroData;
+import id.rzfan.heroes.hero.HeroUtil;
 import id.rzfan.heroes.init.ModAttachments;
+import id.rzfan.heroes.network.HeroSync;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,7 +25,12 @@ public final class ServerTickHandler {
             GundalaPowers.tickPending(level);
         }
 
-        if (server.getTickCount() % 20 != 0) {
+        int ticks = server.getTickCount();
+        if (ticks % 10 == 0) {
+            resync(server);
+        }
+
+        if (ticks % 20 != 0) {
             return;
         }
         float decay = HeroesConfig.dayaDecayPerSecond();
@@ -34,7 +41,17 @@ public final class ServerTickHandler {
             HeroData data = player.getData(ModAttachments.HERO);
             if (data.daya() > 0.0F) {
                 data.drainDaya(decay);
-                player.syncData(ModAttachments.HERO.get());
+                HeroSync.send(player);
+            }
+        }
+    }
+
+    /** Re-broadcast slowly so players who start tracking a hero also get the snapshot. */
+    private static void resync(MinecraftServer server) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            HeroData data = player.getData(ModAttachments.HERO);
+            if (data.daya() > 0.0F || HeroUtil.isFullSet(player)) {
+                HeroSync.send(player);
             }
         }
     }

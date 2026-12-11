@@ -165,10 +165,14 @@ cadangan (lihat §3.5), bukan ability.
 ### 3.4 Skill area — Sambaran Badai
 
 - Setiap mob bermusuhan (`Enemy`) dalam radius **7 blok** (default config) disambar
-  **entity `lightning_bolt` vanilla asli** yang di-spawn tepat di posisi mob.
+  **entity `lightning_bolt` vanilla** yang di-spawn tepat di posisi mob.
+  Catatan implementasi: bolt di-spawn **visual-only** dan damage listrik diterapkan oleh
+  server. Alasannya, bolt vanilla ikut menyambar entity dalam radius ±3 blok; kalau caster
+  berdiri dekat target, Sambaran Badai bisa mengisi Daya sendiri lewat Serapan Petir —
+  eksploit yang harus ditutup. Efek visualnya identik.
 - Maksimal **16 target terdekat**. Sambaran dibuat berurutan dengan jeda 2 tick per mob
   (antrean di server), bukan semua pada tick yang sama.
-- Damage: sambaran vanilla + damage listrik tambahan bersumber dari caster + slow sesaat.
+- Damage: damage listrik tambahan bersumber dari caster (bolt visual) + slow sesaat.
 - Yang **tidak** ikut tersambar: player lain, penduduk desa, hewan jinak, spectator.
 - Jika tidak ada target hostile dalam radius, skill ditolak tanpa memotong Daya.
 - Efek samping petir vanilla (bisa memicu api di tanah kering) diterima sebagai perilaku
@@ -251,18 +255,20 @@ Suara memakai petir vanilla dulu; sound crackle custom adalah aset fase lanjut.
   https://docs.wispforest.io/owo/setup
 - Untuk proyek ModDevGradle NeoForge, dependency mengikuti jalur "Moddev Projects -
   Neoforge" di docs tersebut:
-  - repository `https://maven.wispforest.io/releases/` dan `https://jitpack.io`
+  - repository `https://maven.wispforest.io/releases/`, `https://maven.su5ed.dev/releases`
+    (transitive `org.sinytra:forgified-fabric-api`), dan `https://jitpack.io`
   - `implementation "io.wispforest:owo-lib-neoforge:${owo_version}"`
-  - `accessTransformer` dan `interfaceInjectionData` dari artefact yang sama
-  - runtime library untuk MC ≤ 1.21.1: `jankson 1.2.2`, `endec 0.1.5.1`,
-    `endec-netty 0.1.2`, `endec-gson 0.1.3.1`, `endec-jankson 0.1.3.1`
-    (semua via `forgeRuntimeLibrary`)
+  - Catatan implementasi: MDG 2.0.91 tidak punya konfigurasi `accessTransformer` /
+    `interfaceInjectionData`; AT/aw owo sudah dibawa jar-nya sendiri, jadi baris itu
+    dihapus dan hanya `implementation` yang dipakai (CI sudah membuktikan resolusi ini).
 - Kandidat versi ter-pin: **`0.12.15.6-beta.1+1.21`** (line `+1.21` terbaru di Maven
   Wisp Forest; statusnya beta). Verifikasi kompatibilitas 1.21.1 adalah gerbang Fase 0.
 - Dependency owo dideklarasikan **mandatory** di `neoforge.mods.toml`.
-- Config memakai **owo-config** (`@Config` model + annotation processor + wrapper
-  ter-generate). Integrasi annotation processor di ModDevGradle wajib diverifikasi pada
-  Fase 0; docs config owo sebagian besar mencontohkan jalur Fabric.
+- **Deviasi tercatat:** config **tidak** memakai owo-config. Alasan: annotation processor
+  owo-config adalah risiko build buta lewat CI, sementara owo-ui adalah inti kebutuhan.
+  Config memakai **NeoForge `ModConfigSpec`**: `HeroesConfig` (COMMON, balance gameplay)
+  dan `ClientConfig` (CLIENT, preferensi HUD: bar, panel, pasif, posisi panel, skala).
+  owo-ui tetap menjadi satu-satunya GUI library mod.
 - **Cloth Config tidak dipakai.** JEI hanya opsional (`compileOnly`) untuk integrasi resep.
 - Disclaimer versi: docs terbaru sering menargetkan MC > 1.21.1 (mis. API
   `GuiGraphicsExtractor`/`SubmitNodeCollector` bukan API 1.21.1). Setiap API wajib dicek
@@ -331,8 +337,10 @@ menempel di tepi kiri, default **tengah kiri** (`LEFT_CENTER`).
   Serapan Petir, Fall Recovery, Fatal Save.
 - Hanya tampil saat full set terpakai (termasuk saat Daya 0, dengan semua baris redup);
   ikut sembunyi saat spectator/mati/F1 atau saat full set tidak lengkap.
-- Config owo: tampil/sembunyi panel, preset posisi (`LEFT_CENTER`, `TOP_LEFT`,
-  `BOTTOM_LEFT`), tampilkan pasif atau tidak, mengikuti skala cluster HUD.
+- Config sisi client (`ClientConfig`, ModConfigSpec CLIENT): tampil/sembunyi bar, tampil/
+  sembunyi panel, tampilkan pasif atau tidak, preset posisi (`LEFT_CENTER`, `TOP_LEFT`,
+  `BOTTOM_LEFT`), dan skala cluster HUD. Tombol HUD di layar detail membalik panel dan
+  menyimpan file config.
 
 ### 4.4 Layar detail hero — `GundalaDetailScreen`
 
