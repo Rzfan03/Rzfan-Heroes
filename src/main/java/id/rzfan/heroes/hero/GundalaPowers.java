@@ -1,6 +1,7 @@
 package id.rzfan.heroes.hero;
 
 import id.rzfan.heroes.config.HeroesConfig;
+import id.rzfan.heroes.event.CombatEvents;
 import id.rzfan.heroes.init.ModAttachments;
 import id.rzfan.heroes.network.HeroSync;
 import net.minecraft.network.chat.Component;
@@ -206,6 +207,7 @@ public final class GundalaPowers {
                 // Visual bolt only: our own damage keeps targeting exact and stops the
                 // caster from charging Daya with their own area skill.
                 bolt.setVisualOnly(true);
+                CombatEvents.markVisualOnly(bolt);
                 level.addFreshEntity(bolt);
             }
             if (entity instanceof LivingEntity living && living.isAlive()) {

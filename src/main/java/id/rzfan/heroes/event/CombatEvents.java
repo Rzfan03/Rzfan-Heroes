@@ -18,6 +18,9 @@ import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 
@@ -30,6 +33,18 @@ public final class CombatEvents {
     /** Same reach vanilla lightning uses when it picks the entities to strike. */
     private static final double STRIKE_REACH = 3.0D;
     private static final double STRIKE_UP = 6.0D;
+
+    /**
+     * Bolts this mod spawns for visuals. LightningBolt exposes
+     * {@code setVisualOnly} but no getter, so spawn sites register the bolt's
+     * UUID here before adding it; the join handler consumes the entry.
+     */
+    private static final Set<UUID> VISUAL_BOLT_UUIDS = ConcurrentHashMap.newKeySet();
+
+    /** Call before {@code addFreshEntity} on a visual-only bolt this mod spawns. */
+    public static void markVisualOnly(LightningBolt bolt) {
+        VISUAL_BOLT_UUIDS.add(bolt.getUUID());
+    }
 
     /**
      * Serapan Petir: charge every suited player inside a real lightning strike.
@@ -47,7 +62,7 @@ public final class CombatEvents {
         if (!(event.getEntity() instanceof LightningBolt bolt)) {
             return;
         }
-        if (event.loadedFromDisk() || bolt.isVisualOnly()) {
+        if (event.loadedFromDisk() || VISUAL_BOLT_UUIDS.remove(bolt.getUUID())) {
             return;
         }
         AABB reach = new AABB(
@@ -129,6 +144,7 @@ public final class CombatEvents {
         if (bolt != null) {
             bolt.moveTo(player.position());
             bolt.setVisualOnly(true);
+            markVisualOnly(bolt);
             player.serverLevel().addFreshEntity(bolt);
         }
         player.level().playSound(null, player.blockPosition(), SoundEvents.LIGHTNING_BOLT_IMPACT,
