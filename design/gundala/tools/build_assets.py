@@ -327,7 +327,7 @@ def build_mod_logo(size=(64, 64)):
 
 # ------------------------------------------------------------- flat item art
 def build_coil_icon():
-    img = Image.new('RGBA', (64, 32), (0, 0, 0, 0))
+    img = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     copper = (196, 118, 66, 255)
     copper_d = (128, 70, 38, 255)
@@ -344,7 +344,7 @@ def build_coil_icon():
 
 
 def build_book_icon():
-    img = Image.new('RGBA', (64, 32), (0, 0, 0, 0))
+    img = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     cover = (74, 28, 36, 255)
     cover_l = (122, 44, 56, 255)

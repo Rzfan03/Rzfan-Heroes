@@ -313,10 +313,13 @@ public final class HeroHud {
         StormUi.blit(graphics, EMBLEM, 7, y + 8, 22, 11, 64, 32);
 
         Component name = Component.translatable("hud.rzfanheroes.skill." + GundalaPowers.KEYS[ability]);
-        graphics.drawString(minecraft.font, name, 35, y + 4,
+        Component key = mapping.getTranslatedKeyMessage();
+        int keyWidth = minecraft.font.width(key) + 6;
+        String shown = minecraft.font.plainSubstrByWidth(name.getString(),
+                Math.max(24, 114 - 35 - keyWidth));
+        graphics.drawString(minecraft.font, shown, 35, y + 4,
                 usable ? StormUi.TEXT : 0xFF9FB0C6, false);
 
-        Component key = mapping.getTranslatedKeyMessage();
         StormUi.keycap(graphics, key, 117, y + 4, usable);
 
         Component costText = Component.translatable("hud.rzfanheroes.cost", (int) cost);
