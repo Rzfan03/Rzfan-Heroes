@@ -30,6 +30,9 @@ public final class GundalaPowers {
     public static final int HANDS = 1;
     public static final int STORM = 2;
 
+    /** Lang-key suffix per ability, also used by the HUD and hero sheet. */
+    public static final String[] KEYS = {"fist", "hands", "storm"};
+
     private static final List<PendingStrike> PENDING = new ArrayList<>();
 
     public static void handleCast(ServerPlayer player, int ability) {

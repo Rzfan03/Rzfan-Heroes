@@ -196,7 +196,7 @@ public class GundalaDetailScreen extends BaseOwoScreen<FlowLayout> {
                 .color(Color.ofArgb(unlocked ? StormUi.TEXT : StormUi.MUTED))
                 .shadow(false));
         top.child(Components.box(Sizing.expand(), Sizing.fixed(1)));
-        top.child(keycap(ability));
+        top.child(Components.label(keycap(ability)).color(Color.ofArgb(StormUi.CYAN)).shadow(false));
         card.child(top);
 
         Component meta = Component.translatable("screen.rzfanheroes.meta",

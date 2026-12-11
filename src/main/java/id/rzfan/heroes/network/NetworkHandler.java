@@ -22,7 +22,7 @@ public final class NetworkHandler {
                 }));
         registrar.playToClient(HeroSyncPayload.TYPE, HeroSyncPayload.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(
-                        () -> HeroClientState.accept(payload, context.level())));
+                        () -> HeroClientState.accept(payload)));
     }
 
     private NetworkHandler() {
