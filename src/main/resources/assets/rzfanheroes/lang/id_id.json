@@ -8,18 +8,15 @@
   "item.rzfanheroes.charged_coil": "Kumparan Bermuatan",
   "item.rzfanheroes.sancaka_notes": "Catatan Sancaka",
   "item.rzfanheroes.rzfan_heroes_logo": "Rzfan's Heroes",
-
   "key.categories.rzfanheroes": "Rzfan's Heroes",
   "key.rzfanheroes.fist": "Pukulan Petir",
   "key.rzfanheroes.hands": "Sambaran Dua Tangan",
   "key.rzfanheroes.storm": "Sambaran Badai",
-
   "message.rzfanheroes.no_suit": "Pakai set Gundala lengkap dulu.",
   "message.rzfanheroes.no_daya": "Daya tidak cukup. Tersambar petir dulu.",
   "message.rzfanheroes.cooldown": "Kemampuan masih mengisi ulang.",
   "message.rzfanheroes.no_target": "Tidak ada target bermusuhan.",
   "message.rzfanheroes.hands_need_empty": "Kedua tangan harus kosong.",
-
   "hud.rzfanheroes.daya": "DAYA",
   "hud.rzfanheroes.full": "DAYA PENUH",
   "hud.rzfanheroes.hero": "GUNDALA",
@@ -29,7 +26,6 @@
   "hud.rzfanheroes.cost": "%s DAYA",
   "hud.rzfanheroes.ready": "SIAP",
   "hud.rzfanheroes.low": "KURANG",
-
   "hud.rzfanheroes.skill.fist": "Pukulan Petir",
   "hud.rzfanheroes.skill.hands": "Sambaran Dua Tangan",
   "hud.rzfanheroes.skill.storm": "Sambaran Badai",
@@ -39,11 +35,10 @@
   "hud.rzfanheroes.passive.absorb.desc": "Sambaran petir diserap: tanpa cedera, dan mengisi Daya.",
   "hud.rzfanheroes.passive.fall.desc": "Damage jatuh diredam dengan Daya. Tanpa Daya, tidak berfungsi.",
   "hud.rzfanheroes.passive.fatal.desc": "Serangan mematikan ditahan di 2 hati dengan biaya 50 Daya, sekali per 60 detik.",
-
   "screen.rzfanheroes.title": "RZFAN'S HEROES",
   "screen.rzfanheroes.subtitle": "/ GUNDALA",
   "screen.rzfanheroes.close": "TUTUP",
-  "screen.rzfanheroes.hud": "HUD: ON",
+  "screen.rzfanheroes.hud": "PANEL",
   "screen.rzfanheroes.hud_state": "PANEL SKILL",
   "screen.rzfanheroes.set": "SETELAN",
   "screen.rzfanheroes.actives": "KEMAMPUAN AKTIF",

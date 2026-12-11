@@ -8,18 +8,15 @@
   "item.rzfanheroes.charged_coil": "Charged Coil",
   "item.rzfanheroes.sancaka_notes": "Sancaka's Notes",
   "item.rzfanheroes.rzfan_heroes_logo": "Rzfan's Heroes",
-
   "key.categories.rzfanheroes": "Rzfan's Heroes",
   "key.rzfanheroes.fist": "Lightning Fist",
   "key.rzfanheroes.hands": "Two-Handed Strike",
   "key.rzfanheroes.storm": "Storm Strike",
-
   "message.rzfanheroes.no_suit": "Wear the full Gundala suit first.",
   "message.rzfanheroes.no_daya": "Not enough Daya. Get struck by lightning.",
   "message.rzfanheroes.cooldown": "Ability is still recharging.",
   "message.rzfanheroes.no_target": "No hostile target.",
   "message.rzfanheroes.hands_need_empty": "Both hands must be empty.",
-
   "hud.rzfanheroes.daya": "DAYA",
   "hud.rzfanheroes.full": "DAYA PENUH",
   "hud.rzfanheroes.hero": "GUNDALA",
@@ -29,7 +26,6 @@
   "hud.rzfanheroes.cost": "%s DAYA",
   "hud.rzfanheroes.ready": "READY",
   "hud.rzfanheroes.low": "LOW",
-
   "hud.rzfanheroes.skill.fist": "Lightning Fist",
   "hud.rzfanheroes.skill.hands": "Two-Handed Strike",
   "hud.rzfanheroes.skill.storm": "Storm Strike",
@@ -39,11 +35,10 @@
   "hud.rzfanheroes.passive.absorb.desc": "A lightning strike is absorbed: no damage, and it charges Daya.",
   "hud.rzfanheroes.passive.fall.desc": "Fall damage is softened by spending Daya. No Daya, no help.",
   "hud.rzfanheroes.passive.fatal.desc": "A lethal hit is survived at 2 hearts for 50 Daya, once every 60 seconds.",
-
   "screen.rzfanheroes.title": "RZFAN'S HEROES",
   "screen.rzfanheroes.subtitle": "/ GUNDALA",
   "screen.rzfanheroes.close": "CLOSE",
-  "screen.rzfanheroes.hud": "HUD: ON",
+  "screen.rzfanheroes.hud": "PANEL",
   "screen.rzfanheroes.hud_state": "SKILL PANEL",
   "screen.rzfanheroes.set": "SUIT",
   "screen.rzfanheroes.actives": "ACTIVE SKILLS",
@@ -54,8 +49,5 @@
   "screen.rzfanheroes.part.feet": "Boots",
   "screen.rzfanheroes.desc.fist": "A single charged punch. Short reach, hard hit, brief slow.",
   "screen.rzfanheroes.desc.hands": "A lightning beam from both empty hands, sweeping every enemy in a narrow cone.",
-  "screen.rzfanheroes.desc.storm": "Bolts crash down around you, staggering every nearby hostile.",
-  "screen.rzfanheroes.desc.absorb": "Lightning is food: it never hurts while the full suit is worn.",
-  "screen.rzfanheroes.desc.fall": "Daya bleeds off to break a fall.",
-  "screen.rzfanheroes.desc.fatal": "Once in a while, Daya buys you a heartbeat."
+  "screen.rzfanheroes.desc.storm": "Bolts crash down around you, staggering every nearby hostile."
 }
