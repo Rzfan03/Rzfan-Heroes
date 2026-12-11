@@ -130,7 +130,7 @@ public final class HeroHud {
         }
 
         float originX = (screenWidth - BAR_WIDTH * scale) / 2.0F + shake;
-        float originY = screenHeight - 71.0F * scale;
+        float originY = screenHeight - 76.0F * scale;
 
         var pose = graphics.pose();
         pose.pushPose();

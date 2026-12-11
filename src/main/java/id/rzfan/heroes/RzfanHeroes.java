@@ -34,7 +34,7 @@ public final class RzfanHeroes {
         ModCreativeTabs.REGISTRY.register(modBus);
         ModAttachments.REGISTRY.register(modBus);
 
-        container.registerConfig(ModConfig.Type.COMMON, HeroesConfig.SPEC);
+        container.registerConfig(ModConfig.Type.SERVER, HeroesConfig.SPEC);
         if (FMLEnvironment.dist == Dist.CLIENT) {
             container.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
         }
