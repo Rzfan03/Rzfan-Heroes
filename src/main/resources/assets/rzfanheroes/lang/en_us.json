@@ -6,5 +6,32 @@
   "item.rzfanheroes.gundala_boots": "Gundala Boots",
   "item.rzfanheroes.charged_coil": "Charged Coil",
   "item.rzfanheroes.sancaka_notes": "Sancaka's Notes",
-  "item.rzfanheroes.rzfan_heroes_logo": "Rzfan's Heroes"
+  "item.rzfanheroes.rzfan_heroes_logo": "Rzfan's Heroes",
+
+  "key.categories.rzfanheroes": "Rzfan's Heroes",
+  "key.rzfanheroes.fist": "Lightning Fist",
+  "key.rzfanheroes.hands": "Two-Handed Strike",
+  "key.rzfanheroes.storm": "Storm Strike",
+
+  "message.rzfanheroes.no_suit": "Wear the full Gundala suit first.",
+  "message.rzfanheroes.no_daya": "Not enough Daya. Get struck by lightning.",
+  "message.rzfanheroes.cooldown": "Ability is still recharging.",
+  "message.rzfanheroes.no_target": "No hostile target.",
+  "message.rzfanheroes.hands_need_empty": "Both hands must be empty.",
+
+  "hud.rzfanheroes.daya": "DAYA",
+  "hud.rzfanheroes.full": "DAYA PENUH",
+  "hud.rzfanheroes.hero": "GUNDALA",
+  "hud.rzfanheroes.passive": "PASSIVE",
+
+  "hud.rzfanheroes.skill.fist": "Lightning Fist",
+  "hud.rzfanheroes.skill.hands": "Two-Handed Strike",
+  "hud.rzfanheroes.skill.storm": "Storm Strike",
+  "hud.rzfanheroes.passive.absorb": "Lightning Absorption",
+  "hud.rzfanheroes.passive.fall": "Fall Recovery",
+  "hud.rzfanheroes.passive.fatal": "Fatal Save",
+
+  "config.rzfanheroes.showPowerBar": "Show the Daya bar",
+  "config.rzfanheroes.showSkillPanel": "Show the hero skill panel",
+  "config.rzfanheroes.showEmblem": "Show Gundala's emblem under the bar"
 }

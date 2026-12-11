@@ -6,5 +6,32 @@
   "item.rzfanheroes.gundala_boots": "Sepatu Gundala",
   "item.rzfanheroes.charged_coil": "Kumparan Bermuatan",
   "item.rzfanheroes.sancaka_notes": "Catatan Sancaka",
-  "item.rzfanheroes.rzfan_heroes_logo": "Rzfan's Heroes"
+  "item.rzfanheroes.rzfan_heroes_logo": "Rzfan's Heroes",
+
+  "key.categories.rzfanheroes": "Rzfan's Heroes",
+  "key.rzfanheroes.fist": "Pukulan Petir",
+  "key.rzfanheroes.hands": "Sambaran Dua Tangan",
+  "key.rzfanheroes.storm": "Sambaran Badai",
+
+  "message.rzfanheroes.no_suit": "Pakai set Gundala lengkap dulu.",
+  "message.rzfanheroes.no_daya": "Daya tidak cukup. Tersambar petir dulu.",
+  "message.rzfanheroes.cooldown": "Kemampuan masih mengisi ulang.",
+  "message.rzfanheroes.no_target": "Tidak ada target bermusuhan.",
+  "message.rzfanheroes.hands_need_empty": "Kedua tangan harus kosong.",
+
+  "hud.rzfanheroes.daya": "DAYA",
+  "hud.rzfanheroes.full": "DAYA PENUH",
+  "hud.rzfanheroes.hero": "GUNDALA",
+  "hud.rzfanheroes.passive": "PASIF",
+
+  "hud.rzfanheroes.skill.fist": "Pukulan Petir",
+  "hud.rzfanheroes.skill.hands": "Sambaran Dua Tangan",
+  "hud.rzfanheroes.skill.storm": "Sambaran Badai",
+  "hud.rzfanheroes.passive.absorb": "Serapan Petir",
+  "hud.rzfanheroes.passive.fall": "Fall Recovery",
+  "hud.rzfanheroes.passive.fatal": "Fatal Save",
+
+  "config.rzfanheroes.showPowerBar": "Tampilkan bar Daya",
+  "config.rzfanheroes.showSkillPanel": "Tampilkan panel skill hero",
+  "config.rzfanheroes.showEmblem": "Tampilkan logo Gundala di bawah bar"
 }
