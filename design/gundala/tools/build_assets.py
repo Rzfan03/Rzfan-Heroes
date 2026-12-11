@@ -3,30 +3,37 @@
 Run:  python3 design/gundala/tools/build_assets.py
 Pure image processing -- no Gradle, no Minecraft build.
 
+Sources supplied by the user (never redrawn):
+  design/gundala/source-skin.png   the Gundala costume skin (64x64, base + outer layer)
+  design/gundala/source-wing.png   the winged emblems used for skill icons / HUD
+  design/gundala/source-logo.jpg   the Rzfan's Heroes shield logo
+
 Outputs
   src/main/resources/assets/rzfanheroes/textures/models/armor/gundala_layer_{1,2}.png
-  src/main/resources/assets/rzfanheroes/models/item/gundala_*.json   (real 3D models)
+  src/main/resources/assets/rzfanheroes/textures/item/armor/gundala_item.png   (3D icon atlas)
+  src/main/resources/assets/rzfanheroes/models/item/gundala_*.json             (real 3D models)
   src/main/resources/assets/rzfanheroes/textures/item/*.png
   src/main/resources/assets/rzfanheroes/textures/gui/*.png
 """
 import json
-import math
 import os
-from PIL import Image, ImageDraw
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 RES = os.path.join(ROOT, 'src', 'main', 'resources', 'assets', 'rzfanheroes')
-SKIN_PATH = os.path.join(ROOT, 'design', 'gundala', 'source-skin.png')
+DESIGN = os.path.join(ROOT, 'design', 'gundala')
+SKIN_PATH = os.path.join(DESIGN, 'source-skin.png')
+WING_PATH = os.path.join(DESIGN, 'source-wing.png')
+LOGO_PATH = os.path.join(DESIGN, 'source-logo.jpg')
 
 # ---------------------------------------------------------------- skin boxes
+# Player skin layout (64x64): base layer box + outer (jacket/hat) layer origin.
 BOXES = {
     'head':  ((0, 0, 8, 8, 8),    (32, 0)),
     'body':  ((16, 16, 8, 12, 4), (16, 32)),
     'arm_r': ((40, 16, 4, 12, 4), (40, 32)),
-    'arm_l': ((32, 48, 4, 12, 4), (48, 48)),
     'leg_r': ((0, 16, 4, 12, 4),  (0, 32)),
-    'leg_l': ((16, 48, 4, 12, 4), (0, 48)),
 }
 
 
@@ -42,6 +49,7 @@ def face_rects(x0, y0, w, h, d):
 
 
 def composite_box(skin, key):
+    """Stack the skin's outer layer on its base layer, face by face."""
     (bx, by, w, h, d), (ox, oy) = BOXES[key]
     base = face_rects(bx, by, w, h, d)
     ovl = face_rects(ox, oy, w, h, d)
@@ -64,6 +72,51 @@ ATLAS_ORIGINS = {
 }
 
 
+def solidify(img, rects):
+    """Make a suit face fully opaque.
+
+    The skin leaves many pixels empty (holes, the face slot, inner limbs). On a
+    baked armor layer those read as gaps with the player's own skin showing
+    through, which is what made the worn suit look like random blobs. A costume
+    has no holes, so every empty texel is grown in from its neighbours.
+    """
+    out = img.copy()
+    for x, y, w, h in rects.values():
+        region = out.crop((x, y, x + w, y + h))
+        px = region.load()
+        filled = [[False] * w for _ in range(h)]
+        for j in range(h):
+            for i in range(w):
+                r, g, b, a = px[i, j]
+                if a > 0:
+                    px[i, j] = (r, g, b, 255)
+                    filled[j][i] = True
+        for _ in range(max(w, h) * 2):
+            changed = False
+            for j in range(h):
+                for i in range(w):
+                    if filled[j][i]:
+                        continue
+                    acc = [0, 0, 0]
+                    n = 0
+                    for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                        ni, nj = i + di, j + dj
+                        if 0 <= ni < w and 0 <= nj < h and filled[nj][ni]:
+                            c = px[ni, nj]
+                            acc[0] += c[0]
+                            acc[1] += c[1]
+                            acc[2] += c[2]
+                            n += 1
+                    if n:
+                        px[i, j] = (acc[0] // n, acc[1] // n, acc[2] // n, 255)
+                        filled[j][i] = True
+                        changed = True
+            if not changed:
+                break
+        out.paste(region, (x, y))
+    return out
+
+
 def build_atlas(skin):
     atlas = Image.new('RGBA', (64, 32), (0, 0, 0, 0))
     for key, (x0, y0, w, h, d) in ATLAS_ORIGINS.items():
@@ -71,6 +124,7 @@ def build_atlas(skin):
         rects = face_rects(x0, y0, w, h, d)
         for name, rect in rects.items():
             atlas.alpha_composite(faces[name], (rect[0], rect[1]))
+        atlas.paste(solidify(atlas, rects), (0, 0))
     return atlas
 
 
@@ -101,6 +155,12 @@ def lift(img, gamma=0.72, sat=1.18, gain=1.14):
 
 
 # ------------------------------------------------------------ 3D item models
+# Item model atlases are 64x32 texels but block-model UVs are always expressed
+# in a 16x16 space, so every texel has to be scaled down by 16/64 and 16/32.
+ITEM_TEX_W, ITEM_TEX_H = 64, 32
+UV_SCALE_X = 16.0 / ITEM_TEX_W
+UV_SCALE_Y = 16.0 / ITEM_TEX_H
+
 ATLAS_FACES = {}
 for _key, (_x0, _y0, _w, _h, _d) in ATLAS_ORIGINS.items():
     ATLAS_FACES[_key] = face_rects(_x0, _y0, _w, _h, _d)
@@ -115,27 +175,16 @@ MODEL_FACES = {
 }
 
 
-def element(frm, to, part, uv_scale=1.0, uv_offset=(0, 0)):
+def element(frm, to, part):
     """Build a model element using the atlas UV rects of `part`."""
     faces = {}
     for skin_face, model_face in MODEL_FACES.items():
         x, y, w, h = ATLAS_FACES[part][skin_face]
-        u1 = x * uv_scale + uv_offset[0]
-        v1 = y * uv_scale + uv_offset[1]
-        u2 = (x + w) * uv_scale + uv_offset[0]
-        v2 = (y + h) * uv_scale + uv_offset[1]
         faces[model_face] = {
-            'uv': [round(u1, 2), round(v1, 2), round(u2, 2), round(v2, 2)],
+            'uv': [round(x * UV_SCALE_X, 3), round(y * UV_SCALE_Y, 3),
+                   round((x + w) * UV_SCALE_X, 3), round((y + h) * UV_SCALE_Y, 3)],
             'texture': '#atlas',
         }
-    return {'from': frm, 'to': to, 'faces': faces}
-
-
-def accent(frm, to, color_uv):
-    """Box painted with a flat accent colour sampled from the extra texture."""
-    faces = {}
-    for model_face in MODEL_FACES.values():
-        faces[model_face] = {'uv': list(color_uv), 'texture': '#accent'}
     return {'from': frm, 'to': to, 'faces': faces}
 
 
@@ -149,20 +198,13 @@ DISPLAY = {
     'firstperson_lefthand': {'rotation': [0, 90, 0], 'translation': [1.13, 3.2, 1.13], 'scale': [0.38, 0.38, 0.38]},
 }
 
-# accent swatches in gundala_extra.png (16x16)
-ACCENT_HORN = (0, 0, 8, 8)
-ACCENT_GOLD = (8, 0, 16, 8)
-ACCENT_SEAM = (16, 0, 24, 8)
 
-
-def model(name, elements, display=None):
+def model(elements, display=None):
     return {
         'credit': "Rzfan's Heroes - Gundala armor",
-        'texture_size': [64, 32],
         'textures': {
-            'atlas': 'rzfanheroes:models/armor/gundala_item',
-            'accent': 'rzfanheroes:models/armor/gundala_extra',
-            'particle': 'rzfanheroes:models/armor/gundala_item',
+            'atlas': 'rzfanheroes:item/armor/gundala_item',
+            'particle': 'rzfanheroes:item/armor/gundala_item',
         },
         'elements': elements,
         'display': display or DISPLAY,
@@ -170,173 +212,73 @@ def model(name, elements, display=None):
 
 
 def armor_models():
+    """Plain costume pieces: exactly the skin's own texels, no invented trim."""
     models = {}
 
-    # helmet: cube + golden visor + two swept horns
     helmet = [element([4, 0, 4], [12, 8, 12], 'head')]
-    helmet.append(accent([4.5, 4.2, 3.4], [11.5, 6.2, 4.0], ACCENT_GOLD))
-    for x1, x2 in ((2.6, 4.0), (12.0, 13.4)):
-        helmet.append(accent([x1, 6.6, 6.4], [x2, 7.4, 7.2], ACCENT_HORN))
-        helmet.append(accent([x1 if x1 < 8 else 11.6, 7.4, 6.8],
-                            [x2 if x2 < 8 else 13.2, 10.8, 7.6], ACCENT_HORN))
-    models['gundala_helmet'] = model('gundala_helmet', helmet)
+    models['gundala_helmet'] = model(helmet)
 
-    # chestplate: torso + both sleeves, separated by a gold shoulder seam
     chest = [element([4, 8, 6], [12, 20, 10], 'body')]
     chest.append(element([0.6, 9, 6.2], [4.0, 19, 9.8], 'arm_r'))
     chest.append(element([12.0, 9, 6.2], [15.4, 19, 9.8], 'arm_r'))
-    chest.append(accent([3.6, 18.4, 5.6], [12.4, 19.4, 6.0], ACCENT_GOLD))
-    chest.append(accent([3.6, 8.6, 5.6], [12.4, 9.6, 6.0], ACCENT_GOLD))
-    models['gundala_chestplate'] = model('gundala_chestplate', chest)
+    models['gundala_chestplate'] = model(chest)
 
-    # leggings: waist + two legs + gold belt
     legs = [element([4, 10, 6], [12, 16, 10], 'body')]
     legs.append(element([4.2, 0, 6.2], [7.8, 10, 9.8], 'leg_r'))
     legs.append(element([8.2, 0, 6.2], [11.8, 10, 9.8], 'leg_r'))
-    legs.append(accent([3.6, 13.2, 5.6], [12.4, 14.6, 6.0], ACCENT_GOLD))
-    models['gundala_leggings'] = model('gundala_leggings', legs)
+    models['gundala_leggings'] = model(legs)
 
-    # boots: two sturdy boots with gold cuffs and soles
     boots = [element([4.2, 2, 6.2], [7.8, 10, 9.8], 'leg_r')]
     boots.append(element([8.2, 2, 6.2], [11.8, 10, 9.8], 'leg_r'))
-    boots.append(accent([3.6, 8.8, 5.6], [12.4, 10.2, 6.0], ACCENT_GOLD))
-    boots.append(accent([3.6, 2.0, 5.6], [12.4, 3.4, 6.0], ACCENT_SEAM))
-    models['gundala_boots'] = model('gundala_boots', boots)
+    models['gundala_boots'] = model(boots)
     return models
 
 
-# -------------------------------------------------------------- extra palette
-def build_extra(skin):
-    """Small palette texture used by the 3D accents (horns, visor, seams)."""
-    img = Image.new('RGBA', (64, 32), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rectangle([ACCENT_HORN[0], ACCENT_HORN[1], ACCENT_HORN[2] - 1, ACCENT_HORN[3] - 1], fill=(228, 227, 226, 255))
-    d.rectangle([ACCENT_GOLD[0], ACCENT_GOLD[1], ACCENT_GOLD[2] - 1, ACCENT_GOLD[3] - 1], fill=(226, 181, 63, 255))
-    d.rectangle([ACCENT_SEAM[0], ACCENT_SEAM[1], ACCENT_SEAM[2] - 1, ACCENT_SEAM[3] - 1], fill=(58, 20, 26, 255))
-    return img
-
-
 # ------------------------------------------------------------------- emblem
-def build_emblem(size=(64, 32)):
-    """Winged lightning bolt -- Gundala's character emblem."""
-    s = 8  # supersample factor
-    W, H = size[0] * s, size[1] * s
-    img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    cx = W // 2
-    u = s
+def fit(canvas_size, src, resample=Image.LANCZOS):
+    """Scale `src` to fit inside `canvas_size`, centred on transparency."""
+    src = src.crop(src.getbbox())
+    scale = min(canvas_size[0] / src.width, canvas_size[1] / src.height)
+    w = max(1, round(src.width * scale))
+    h = max(1, round(src.height * scale))
+    out = Image.new('RGBA', canvas_size, (0, 0, 0, 0))
+    out.alpha_composite(src.resize((w, h), resample), ((canvas_size[0] - w) // 2,
+                                                       (canvas_size[1] - h) // 2))
+    return out
 
-    navy = (12, 18, 32, 255)
-    silver = (208, 217, 229, 255)
-    silver_dark = (128, 141, 160, 255)
-    red = (198, 42, 42, 255)
-    red_dark = (128, 22, 28, 255)
-    blue = (48, 96, 208, 255)
 
-    def P(x, y):
-        return (cx + x * u, y * u)
+def build_emblem(size=(64, 48)):
+    """The winged emblem supplied by the user (HUD + every skill row).
 
-    def feather(root, tip, w_root, w_tip):
-        """Tapered quad from root (near body) to tip (outer)."""
-        rx, ry = root
-        tx, ty = tip
-        dx, dy = tx - rx, ty - ry
-        ln = math.hypot(dx, dy) or 1
-        nx, ny = -dy / ln, dx / ln
-        pts = [
-            (rx + nx * w_root / 2, ry + ny * w_root / 2),
-            (tx + nx * w_tip / 2, ty + ny * w_tip / 2),
-            (tx - nx * w_tip / 2, ty - ny * w_tip / 2),
-            (rx - nx * w_root / 2, ry - ny * w_root / 2),
-        ]
-        return pts
-
-    feathers = [
-        ((6, 22), (-24, 3), 7.0, 1.2),
-        ((6, 23), (-29, 12), 7.0, 1.2),
-        ((6, 24), (-27, 22), 7.0, 1.2),
-        ((6, 25), (-19, 29), 6.0, 1.2),
-    ]
-
-    def draw_feathers(scale, color, shift=0.0):
-        for root, tip, wr, wt in feathers:
-            pts = feather((root[0] + shift, root[1]), (tip[0] + shift, tip[1]), wr * scale, max(1.0, wt * scale))
-            for sign in (-1, 1):
-                d.polygon([P(sign * x, y) for x, y in pts], fill=color)
-
-    draw_feathers(1.0, silver)
-    draw_feathers(0.62, red, shift=0.6)
-    # blue root glow
-    for sign in (-1, 1):
-        d.polygon([P(sign * 6, 18), P(sign * 2, 22), P(sign * 6, 27), P(sign * 9, 24)], fill=blue)
-
-    # bolt
-    bolt = [(1, 0), (9, 0), (4, 13), (10, 13), (-5, 32), (-1, 16), (-8, 16)]
-    d.polygon([P(x, y) for x, y in bolt], fill=red)
-    d.line([P(x, y) for x, y in bolt] + [P(*bolt[0])], fill=red_dark, width=u)
-
-    # dark outline
-    px = img.load()
-    out = img.copy()
-    op = out.load()
-    for y in range(H):
-        for x in range(W):
-            if px[x, y][3] > 0:
-                continue
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                nx, ny = x + dx, y + dy
-                if 0 <= nx < W and 0 <= ny < H and px[nx, ny][3] > 0:
-                    op[x, y] = navy
-                    break
-    return out.resize(size, Image.LANCZOS)
+    64x48 matches the wing art's own 1.31 aspect, so it is never squashed.
+    """
+    return fit(size, Image.open(WING_PATH).convert('RGBA'))
 
 
 def build_mod_logo(size=(64, 64)):
-    """Golden shield + crossed swords emblem (creative tab / branding)."""
-    s = 8
-    W, H = size[0] * s, size[1] * s
-    img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    u = s
+    """The supplied Rzfan's Heroes logo, used as the screen header art."""
+    return Image.open(LOGO_PATH).convert('RGBA').resize(size, Image.LANCZOS)
 
-    def P(x, y):
-        return (x * u, y * u)
 
-    gold = (222, 178, 62, 255)
-    gold_dark = (150, 112, 28, 255)
-    gold_light = (255, 232, 150, 255)
-    night = (10, 14, 24, 255)
+# shield only: the four text rows and the outer frame stay out of the icon
+TAB_CROP = (257, 264, 767, 774)
 
-    shield = [(32, 5), (8, 9), (8, 30), (14, 44), (32, 59), (50, 44), (56, 30), (56, 9)]
-    d.polygon([P(x, y) for x, y in shield], fill=night)
-    d.line([P(x, y) for x, y in shield] + [P(*shield[0])], fill=gold, width=3 * u)
-    inner = [(32, 12), (14, 15), (14, 29), (19, 40), (32, 51), (45, 40), (50, 29), (50, 15)]
-    d.line([P(x, y) for x, y in inner] + [P(*inner[0])], fill=gold_dark, width=u)
 
-    # crossed swords
-    for flip in (1, -1):
-        d.line([P(32 - 15 * flip, 51), P(32 + 15 * flip, 15)], fill=gold, width=3 * u)
-        d.line([P(32 - 15 * flip, 51), P(32 + 15 * flip, 15)], fill=gold_light, width=u)
-        d.line([P(32 - 19 * flip, 20), P(32 - 10 * flip, 13)], fill=gold_dark, width=2 * u)
-        d.line([P(32 - 19 * flip, 45), P(32 - 12 * flip, 52)], fill=gold_dark, width=2 * u)
-
-    # central bolt
-    d.polygon([P(34, 18), P(27, 34), P(32, 34), P(29, 46), P(38, 28), P(33, 28), P(36, 18)], fill=gold_light)
-    return img.resize(size, Image.LANCZOS)
+def build_tab_icon(size=(32, 32)):
+    return Image.open(LOGO_PATH).convert('RGBA').crop(TAB_CROP).resize(size, Image.LANCZOS)
 
 
 # ------------------------------------------------------------- flat item art
 def build_coil_icon():
     img = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    from PIL import ImageDraw
     d = ImageDraw.Draw(img)
     copper = (196, 118, 66, 255)
     copper_d = (128, 70, 38, 255)
     spark = (255, 226, 120, 255)
-    # coil of wire
     for i, y in enumerate(range(3, 14, 2)):
         d.ellipse([2, y, 12, y + 4], outline=copper_d, width=1)
         d.ellipse([3, y + 1, 11, y + 3], outline=copper, width=1)
-    # spark core
     d.line([(8, 2), (8, 13)], fill=spark, width=1)
     d.point((7, 6), spark)
     d.point((9, 9), spark)
@@ -345,6 +287,7 @@ def build_coil_icon():
 
 def build_book_icon():
     img = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    from PIL import ImageDraw
     d = ImageDraw.Draw(img)
     cover = (74, 28, 36, 255)
     cover_l = (122, 44, 56, 255)
@@ -370,31 +313,41 @@ def write(path, data):
 
 
 def main():
-    os.makedirs(os.path.join(RES, 'textures', 'models', 'armor'), exist_ok=True)
-    os.makedirs(os.path.join(RES, 'textures', 'item'), exist_ok=True)
-    os.makedirs(os.path.join(RES, 'textures', 'gui'), exist_ok=True)
-    os.makedirs(os.path.join(RES, 'models', 'item'), exist_ok=True)
+    layer_dir = os.path.join(RES, 'textures', 'models', 'armor')
+    item_dir = os.path.join(RES, 'textures', 'item')
+    item_armor_dir = os.path.join(item_dir, 'armor')
+    gui_dir = os.path.join(RES, 'textures', 'gui')
+    for d in (layer_dir, item_armor_dir, item_dir, gui_dir,
+              os.path.join(RES, 'models', 'item')):
+        os.makedirs(d, exist_ok=True)
+
+    # retired: sprites outside the block/item atlas directories never get
+    # stitched, which is why the 3D icons showed the purple missing texture.
+    for stale in ('gundala_item.png', 'gundala_extra.png'):
+        path = os.path.join(layer_dir, stale)
+        if os.path.exists(path):
+            os.remove(path)
 
     skin = Image.open(SKIN_PATH).convert('RGBA')
     atlas = build_atlas(skin)
-    atlas.save(os.path.join(RES, 'textures', 'models', 'armor', 'gundala_layer_1.png'))
+    atlas.save(os.path.join(layer_dir, 'gundala_layer_1.png'))
     # leggings use the inner model, which samples the exact same layout
-    atlas.save(os.path.join(RES, 'textures', 'models', 'armor', 'gundala_layer_2.png'))
+    atlas.save(os.path.join(layer_dir, 'gundala_layer_2.png'))
     # brighter copy for the 3D item icons only
-    lift(atlas).save(os.path.join(RES, 'textures', 'models', 'armor', 'gundala_item.png'))
-
-    build_extra(skin).save(os.path.join(RES, 'textures', 'models', 'armor', 'gundala_extra.png'))
+    lift(atlas).save(os.path.join(item_armor_dir, 'gundala_item.png'))
 
     for name, data in armor_models().items():
         write(os.path.join(RES, 'models', 'item', f'{name}.json'), data)
 
-    build_emblem().save(os.path.join(RES, 'textures', 'gui', 'gundala_emblem.png'))
-    logo = build_mod_logo()
-    logo.save(os.path.join(RES, 'textures', 'gui', 'mod_logo.png'))
-    logo.save(os.path.join(RES, 'textures', 'item', 'rzfan_heroes_logo.png'))
+    build_emblem().save(os.path.join(gui_dir, 'gundala_emblem.png'))
+    build_mod_logo().save(os.path.join(gui_dir, 'mod_logo.png'))
+    tab = build_tab_icon()
+    tab.save(os.path.join(item_dir, 'rzfan_heroes_logo.png'))
+    tab.resize((32, 32), Image.LANCZOS).save(os.path.join(ROOT, 'src', 'main', 'resources',
+                                                          'rzfanheroes_logo.png'))
 
-    build_coil_icon().save(os.path.join(RES, 'textures', 'item', 'charged_coil.png'))
-    build_book_icon().save(os.path.join(RES, 'textures', 'item', 'sancaka_notes.png'))
+    build_coil_icon().save(os.path.join(item_dir, 'charged_coil.png'))
+    build_book_icon().save(os.path.join(item_dir, 'sancaka_notes.png'))
 
     # simple generated models for the non-costume items
     for tex, model_name in (('charged_coil', 'charged_coil'), ('sancaka_notes', 'sancaka_notes'),
@@ -402,9 +355,6 @@ def main():
         write(os.path.join(RES, 'models', 'item', f'{model_name}.json'),
               {'parent': 'minecraft:item/generated',
                'textures': {'layer0': f'rzfanheroes:item/{tex}'}})
-
-    # tab icon at 32x32 for the mcmeta logo (also used as mod logo)
-    logo.resize((32, 32), Image.LANCZOS).save(os.path.join(ROOT, 'src', 'main', 'resources', 'rzfanheroes_logo.png'))
 
     print('assets written to', RES)
 

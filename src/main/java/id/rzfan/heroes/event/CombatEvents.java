@@ -6,6 +6,7 @@ import id.rzfan.heroes.hero.HeroData;
 import id.rzfan.heroes.hero.HeroUtil;
 import id.rzfan.heroes.init.ModAttachments;
 import id.rzfan.heroes.network.HeroSync;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -14,8 +15,10 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 
 /**
@@ -23,6 +26,49 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
  */
 @EventBusSubscriber(modid = RzfanHeroes.MODID)
 public final class CombatEvents {
+
+    /** Same reach vanilla lightning uses when it picks the entities to strike. */
+    private static final double STRIKE_REACH = 3.0D;
+    private static final double STRIKE_UP = 6.0D;
+
+    /**
+     * Serapan Petir: charge every suited player inside a real lightning strike.
+     *
+     * <p>Charging is driven by the bolt entity, not by the damage event, so
+     * {@code /summon lightning_bolt} and creative-mode strikes charge too. Our
+     * own visual-only bolts are skipped, so casting the storm never pays for
+     * itself.</p>
+     */
+    @SubscribeEvent
+    public static void onBoltSpawn(EntityJoinLevelEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        if (!(event.getEntity() instanceof LightningBolt bolt)) {
+            return;
+        }
+        if (event.loadedFromDisk() || bolt.isVisualOnly()) {
+            return;
+        }
+        AABB reach = new AABB(
+                bolt.getX() - STRIKE_REACH, bolt.getY() - STRIKE_REACH, bolt.getZ() - STRIKE_REACH,
+                bolt.getX() + STRIKE_REACH, bolt.getY() + STRIKE_UP, bolt.getZ() + STRIKE_REACH);
+        for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, reach)) {
+            absorbStrike(player);
+        }
+    }
+
+    private static void absorbStrike(ServerPlayer player) {
+        if (!HeroUtil.isFullSet(player)) {
+            return;
+        }
+        HeroData data = player.getData(ModAttachments.HERO);
+        data.addDaya(HeroesConfig.dayaPerStrike());
+        data.markStruck(player.level().getGameTime());
+        player.heal(HeroesConfig.STRIKE_HEAL.get().floatValue());
+        player.clearFire();
+        HeroSync.send(player);
+    }
 
     @SubscribeEvent
     public static void onLivingDamage(LivingDamageEvent.Pre event) {
@@ -37,14 +83,10 @@ public final class CombatEvents {
         long now = player.level().getGameTime();
         DamageSource source = event.getSource();
 
-        // ---- Serapan Petir: a lightning strike is absorbed and becomes Daya
+        // ---- Serapan Petir: a lightning strike never hurts the suited hero
         if (source.is(DamageTypes.LIGHTNING_BOLT)) {
             event.setNewDamage(0.0F);
-            data.addDaya(HeroesConfig.dayaPerStrike());
-            data.markStruck(now);
-            player.heal(HeroesConfig.STRIKE_HEAL.get().floatValue());
             player.clearFire();
-            HeroSync.send(player);
             return;
         }
 

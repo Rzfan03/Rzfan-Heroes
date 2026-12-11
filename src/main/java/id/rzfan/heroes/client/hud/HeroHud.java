@@ -193,15 +193,15 @@ public final class HeroHud {
         }
 
         // emblem directly below the bar, dimmed while Daya is low
-        int emblemW = 36;
-        int emblemH = 20;
+        int emblemW = 32;
+        int emblemH = 24;
         int emblemX = (BAR_WIDTH - emblemW) / 2;
         int emblemY = BAR_HEIGHT + 3;
         if (full) {
             graphics.fill(emblemX - 3, emblemY - 2, emblemX + emblemW + 3, emblemY + emblemH + 2,
                     pulseGlow(now));
         }
-        StormUi.blit(graphics, EMBLEM, emblemX, emblemY, emblemW, emblemH, 64, 32);
+        StormUi.blit(graphics, EMBLEM, emblemX, emblemY, emblemW, emblemH, 64, 48);
         int dim = (int) ((1.0F - charge) * 150.0F);
         if (dim > 0) {
             graphics.fill(emblemX, emblemY, emblemX + emblemW, emblemY + emblemH,
@@ -310,7 +310,7 @@ public final class HeroHud {
         graphics.fill(5, y + 22, 31, y + 23, usable ? StormUi.CYAN : StormUi.BORDER);
         graphics.fill(5, y + 3, 6, y + 23, usable ? StormUi.CYAN : StormUi.BORDER);
         graphics.fill(30, y + 3, 31, y + 23, usable ? StormUi.CYAN : StormUi.BORDER);
-        StormUi.blit(graphics, EMBLEM, 7, y + 8, 22, 11, 64, 32);
+        StormUi.blit(graphics, EMBLEM, 8, y + 5, 20, 15, 64, 48);
 
         Component name = Component.translatable("hud.rzfanheroes.skill." + GundalaPowers.KEYS[ability]);
         Component key = mapping.getTranslatedKeyMessage();

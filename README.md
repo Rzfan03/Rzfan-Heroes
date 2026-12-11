@@ -17,8 +17,10 @@ See [`PRD.md`](PRD.md) for the full product spec and every locked design decisio
 
 ## Assets
 
-Armor atlases, 3D item models and emblems are generated from
-`design/gundala/source-skin.png` by `design/gundala/tools/build_assets.py`.
+Armor atlases and 3D item models are generated from
+`design/gundala/source-skin.png`; the emblem and shield logo come from
+`design/gundala/source-wing.png` and `design/gundala/source-logo.jpg`. Run
+`design/gundala/tools/build_assets.py` to regenerate the shipped assets.
 
 ## Legal
 

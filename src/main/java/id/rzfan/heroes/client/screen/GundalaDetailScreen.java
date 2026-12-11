@@ -116,8 +116,8 @@ public class GundalaDetailScreen extends BaseOwoScreen<FlowLayout> {
         HeroClientState.Snapshot snapshot = snapshot();
         float daya = snapshot == null ? 0.0F : snapshot.daya();
         rail.child(new PowerBarComponent(daya));
-        rail.child(Components.texture(EMBLEM, 0, 0, 64, 32, 64, 32)
-                .sizing(Sizing.fixed(92), Sizing.fixed(46)));
+        rail.child(Components.texture(EMBLEM, 0, 0, 64, 48, 64, 48)
+                .sizing(Sizing.fixed(68), Sizing.fixed(51)));
 
         rail.child(sectionLabel("screen.rzfanheroes.set"));
         rail.child(check("screen.rzfanheroes.part.helmet", EquipmentSlot.HEAD, ModItems.GUNDALA_HELMET.get()));
@@ -189,8 +189,8 @@ public class GundalaDetailScreen extends BaseOwoScreen<FlowLayout> {
         FlowLayout top = Containers.horizontalFlow(Sizing.fill(100), Sizing.content());
         top.gap(6);
         top.verticalAlignment(VerticalAlignment.CENTER);
-        top.child(Components.texture(EMBLEM, 0, 0, 64, 32, 64, 32)
-                .sizing(Sizing.fixed(34), Sizing.fixed(17)));
+        top.child(Components.texture(EMBLEM, 0, 0, 64, 48, 64, 48)
+                .sizing(Sizing.fixed(32), Sizing.fixed(24)));
         top.child(Components.label(Component.translatable(
                         "hud.rzfanheroes.skill." + GundalaPowers.KEYS[ability]))
                 .color(Color.ofArgb(unlocked ? StormUi.TEXT : StormUi.MUTED))
