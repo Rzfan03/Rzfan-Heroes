@@ -83,6 +83,14 @@ public final class GundalaVfx {
                 }
             }
 
+            // ---- Lightning Fist: a short arc punching out of the right hand
+            if (snapshot.castAbility() == GundalaPowers.FIST && gameTime < snapshot.castUntil()) {
+                Vec3 fistTip = rightHand.add(look.scale(1.7D)).add(0.0D, -0.04D, 0.0D);
+                arc(consumer, pose, rightHand, fistTip, 0.055F, 6, random, 0.95F, true);
+                arc(consumer, pose, rightHand, fistTip, 0.022F, 6, random, 0.85F, false);
+                drew = true;
+            }
+
             // ---- two-handed beam during the Sambaran Dua Tangan cast
             if (snapshot.castAbility() == GundalaPowers.HANDS && gameTime < snapshot.castUntil()) {
                 Vec3 aim = eye.add(look.scale(14.0D));

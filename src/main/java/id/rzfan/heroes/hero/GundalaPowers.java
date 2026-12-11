@@ -100,21 +100,20 @@ public final class GundalaPowers {
                 target = candidate;
             }
         }
-        if (target == null) {
-            tell(player, "message.rzfanheroes.no_target");
-            return false;
-        }
-
-        float damage = (float) (HeroesConfig.FIST_DAMAGE.get() + 6.0D * data.charge());
-        if (player.getMainHandItem().isEmpty()) {
-            damage *= 1.25F;
-        }
-        target.hurt(player.damageSources().lightningBolt(), damage);
-        Vec3 push = target.position().subtract(player.position()).normalize().scale(0.45);
-        target.push(push.x, 0.28, push.z);
-        target.hurtMarked = true;
-        if (target instanceof Mob mob) {
-            mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1), player);
+        // A whiffed punch still fires: the cast arc plays and Daya is spent,
+        // the damage simply has nothing to land on.
+        if (target != null) {
+            float damage = (float) (HeroesConfig.FIST_DAMAGE.get() + 6.0D * data.charge());
+            if (player.getMainHandItem().isEmpty()) {
+                damage *= 1.25F;
+            }
+            target.hurt(player.damageSources().lightningBolt(), damage);
+            Vec3 push = target.position().subtract(player.position()).normalize().scale(0.45);
+            target.push(push.x, 0.28, push.z);
+            target.hurtMarked = true;
+            if (target instanceof Mob mob) {
+                mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1), player);
+            }
         }
         return true;
     }
@@ -143,11 +142,6 @@ public final class GundalaPowers {
             }
             targets.add(candidate);
         }
-        if (targets.isEmpty()) {
-            tell(player, "message.rzfanheroes.no_target");
-            return false;
-        }
-
         targets.sort(Comparator.comparingDouble(t -> t.distanceToSqr(player)));
         int max = HeroesConfig.HANDS_MAX_TARGETS.get();
         float base = (float) (HeroesConfig.HANDS_DAMAGE.get() + 7.0D * data.charge());
@@ -265,7 +259,10 @@ public final class GundalaPowers {
     }
 
     private static void tell(ServerPlayer player, String key) {
-        player.displayClientMessage(Component.translatable(key), true);
+        Component message = Component.translatable(key);
+        // Actionbar for the moment, chat so the reason stays readable afterwards.
+        player.displayClientMessage(message, true);
+        player.displayClientMessage(message, false);
     }
 
     private record PendingStrike(ServerLevel level, UUID target, double x, double y, double z,

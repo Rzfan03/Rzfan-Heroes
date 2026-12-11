@@ -144,6 +144,9 @@ terpasang: **setiap skill butuh Daya yang cukup**, dan Daya hanya didapat dari s
 petir (§3.2). Server otoritatif: client hanya mengirim payload ID skill; server memeriksa
 full set, Daya minimum, biaya, dan cooldown; penolakan tidak memotong apa pun dan memberi
 pesan actionbar singkat (di-throttle anti-spam). Pada Daya 0 seluruh skill aktif ditolak.
+Lightning Fist dan Sambaran Dua Tangan tetap melepaskan efek visualnya saat tidak ada
+mob yang kena (pukulan menghantam udara, beam menyasar titik bidik) dan tetap memotong
+Daya; hanya Sambaran Badai yang ditolak tanpa memotong Daya bila tidak ada target (§3.4).
 
 | # | Ability | Key default | Syarat Daya | Biaya | Cooldown | Efek |
 |---|---|---|---|---|---|---|
@@ -202,6 +205,10 @@ tanpa listrik; bar di tangan makin kuat mengikuti isi Daya; maksimum saat Daya p
 - **TPS:** custom `RenderLayer` pada renderer player (kedua skin default & slim) via
   `EntityRenderersEvent.AddLayers`; transformasi `rightArm` diterapkan ke PoseStack lalu
   busur digambar di ruang lokal lengan. Depth test aktif.
+- Model armor suit mengikuti model pemain: lengan slim 3px vs wide 4px
+  (`IClientItemExtensions` per item suit, definisi bersama di `SuitArmorModels`),
+  dengan inflate lapisan luar skin (0.25) agar costum ramping mengikuti skin asal,
+  bukan inflate armor vanilla. Semua suit hero berikutnya mewarisi ini.
 - **FPS:** satu Mixin kecil yang menyisipkan gambar busur setelah lengan kanan digambar
   di `renderArmWithItem`, sehingga busur mewarisi bobbing & animasi pukulan persis.
   Depth test mati di jalur ini.
