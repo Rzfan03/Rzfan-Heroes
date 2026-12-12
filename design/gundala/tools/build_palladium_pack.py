@@ -423,8 +423,9 @@ def build_pack():
     # ---- power (no Daya resource: skills are gated only by the full-set
     # unlock and their own cooldowns)
 
-    def beam_ability(title, icon, beam_id, damage, max_distance, enabling, description):
-        ab = ability_base(title, icon, description=description)
+    def beam_ability(title, icon, beam_id, damage, max_distance, enabling, description,
+                     list_index=-1):
+        ab = ability_base(title, icon, description=description, list_index=list_index)
         ab["type"] = "palladium:energy_beam"
         ab["energy_beam"] = f"{NS}:{beam_id}"
         ab["damage_type"] = "minecraft:lightning_bolt"
@@ -494,6 +495,7 @@ def build_pack():
             TOGGLE_ON,
         ],
         "One-handed lightning punch.",
+        list_index=1,
     )
     abilities["sambaran_dua_tangan_right"] = beam_ability(
         "Sambaran Dua Tangan", "minecraft:lightning_rod", "gundala_hands_right", 9, 13,
@@ -503,6 +505,7 @@ def build_pack():
             TOGGLE_ON,
         ],
         "Two-handed lightning barrage. Needs an empty main hand.",
+        list_index=2,
     )
     abilities["sambaran_dua_tangan_left"] = beam_ability(
         "Sambaran Dua Tangan", "minecraft:lightning_rod", "gundala_hands_left", 9, 13,
@@ -512,9 +515,10 @@ def build_pack():
             TOGGLE_ON,
         ],
         "Two-handed lightning barrage. Needs an empty main hand.",
+        list_index=3,
     )
 
-    ab = ability_base("Sambaran Badai", "minecraft:lightning_rod",
+    ab = ability_base("Sambaran Badai", "minecraft:lightning_rod", list_index=4,
                       description="Lightning strikes every entity around you.")
     ab["type"] = "palladium:command"
     ab["first_tick_commands"] = [
