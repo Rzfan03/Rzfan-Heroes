@@ -16,11 +16,13 @@ Mirrors the layout of the author's RzfanUniverse pack:
     data/rzfanheroes/tracked_scores.json                (rzfan_daya objective)
     data/rzfanheroes/palladium/powers/gundala.json
 
-Costume textures are cut 1:1 from design/gundala/source-skin.png: base and
-outer regions are composited per face, solidified (costume has no holes), then
-placed into BOTH the base and outer regions of the 64x64 skin layout, exactly
-like the Cyclops textures in RzfanUniverse. Slim variants repack the arm faces
-to 3-wide boxes (depth stays 4, like the player slim model).
+Costume textures are copied texel-for-texel from the user's Blockbench skin
+(design/gundala/source-skin.png = gundala-costum.png): every base cube and its
+Layer cube keep their own UV region in the 64x64 layout -- Head/Hat Layer,
+Body/Body Layer, Right/Left Arm(+Layer), Right/Left Leg(+Layer) -- exactly as
+authored. Nothing is composited, solidified or redrawn. Slim variants only
+repack the arm faces to 3-wide boxes (depth stays 4, like the player slim
+model), which a slim player model requires.
 
 Run:  python3 design/gundala/tools/build_palladium_pack.py
 """
@@ -61,54 +63,21 @@ def face_rects(x0, y0, w, h, d):
     }
 
 
-def solidify(face):
-    """Grow opaque pixels over transparent texels (same fix as the NeoForge atlas)."""
-    out = face.copy()
-    px = out.load()
-    w, h = out.size
-    filled = [[False] * w for _ in range(h)]
-    for j in range(h):
-        for i in range(w):
-            r, g, b, a = px[i, j]
-            if a > 0:
-                px[i, j] = (r, g, b, 255)
-                filled[j][i] = True
-    for _ in range(max(w, h) * 2):
-        changed = False
-        for j in range(h):
-            for i in range(w):
-                if filled[j][i]:
-                    continue
-                acc = [0, 0, 0]
-                n = 0
-                for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    ni, nj = i + di, j + dj
-                    if 0 <= ni < w and 0 <= nj < h and filled[nj][ni]:
-                        c = px[ni, nj]
-                        acc[0] += c[0]
-                        acc[1] += c[1]
-                        acc[2] += c[2]
-                        n += 1
-                if n:
-                    px[i, j] = (acc[0] // n, acc[1] // n, acc[2] // n, 255)
-                    filled[j][i] = True
-                    changed = True
-        if not changed:
-            break
-    return out
-
-
-def composite_faces(skin, key):
+def exact_faces(skin, key, outer=False):
+    """One Blockbench cube's faces, texel-for-texel from its own UV region."""
     (bx, by, w, h, d), (ox, oy) = BOXES[key]
-    base = face_rects(bx, by, w, h, d)
-    ovl = face_rects(ox, oy, w, h, d)
+    x0, y0 = (ox, oy) if outer else (bx, by)
     out = {}
-    for name, r in base.items():
-        o = ovl[name]
-        b_img = skin.crop((r[0], r[1], r[0] + r[2], r[1] + r[3]))
-        o_img = skin.crop((o[0], o[1], o[0] + o[2], o[1] + o[3]))
-        out[name] = solidify(Image.alpha_composite(b_img, o_img))
+    for name, (x, y, fw, fh) in face_rects(x0, y0, w, h, d).items():
+        out[name] = skin.crop((x, y, x + fw, y + fh))
     return out
+
+
+def preview_faces(skin, key):
+    """Base cube under its Layer cube, as Blockbench renders it (icons only)."""
+    base = exact_faces(skin, key, outer=False)
+    ovl = exact_faces(skin, key, outer=True)
+    return {name: Image.alpha_composite(base[name], ovl[name]) for name in base}
 
 
 def paste_box(canvas, faces, origin, w, h, d, row_range=None, keep=('top', 'bottom', 'right', 'front', 'left', 'back')):
@@ -137,48 +106,46 @@ def slim_arm_faces(faces):
 
 def build_textures(skin, out_dir):
     os.makedirs(out_dir, exist_ok=True)
-    comp = {key: composite_faces(skin, key) for key in BOXES}
+    comp = {key: preview_faces(skin, key) for key in BOXES}
 
     def blank():
         return Image.new('RGBA', (64, 64), (0, 0, 0, 0))
 
-    def fill_pair(canvas, key, faces=None, slim=False, row_range=None, keep=None, only=None):
+    def fill_exact(canvas, key, slim=False, row_range=None, keep=None):
+        # Base cube into its own UV region, Layer cube into its own UV region.
         (bx, by, w, h, d), (ox, oy) = BOXES[key]
-        faces = faces or comp[key]
         keep = keep or ('top', 'bottom', 'right', 'front', 'left', 'back')
-        if slim and key in ('arm_r', 'arm_l'):
-            faces = slim_arm_faces(faces)
-            w = 3
-        if only != 'outer':
-            paste_box(canvas, faces, (bx, by), w, h, d, row_range, keep)
-        if only != 'base':
-            paste_box(canvas, faces, (ox, oy), w, h, d, row_range, keep)
+        for outer, origin in ((False, (bx, by)), (True, (ox, oy))):
+            faces = exact_faces(skin, key, outer=outer)
+            fw = w
+            if slim and key in ('arm_r', 'arm_l'):
+                faces = slim_arm_faces(faces)
+                fw = 3
+            paste_box(canvas, faces, origin, fw, h, d, row_range, keep)
 
-    # helmet: hat region only, like the Cyclops visor. Painting the base head
-    # too stacks two shells (exact head + inflated hat) and reads as an
-    # oversized helmet; the hat shell alone is the vanilla helmet fit.
+    # helmet: Head + Hat Layer, exactly as authored in Blockbench
     tex = blank()
-    fill_pair(tex, 'head', only='outer')
+    fill_exact(tex, 'head')
     tex.save(os.path.join(out_dir, 'gundala_costume_helmet.png'))
 
-    # chestplate: body + both arms (wide & slim)
+    # chestplate: Body(+Layer) + Right/Left Arm(+Layer), wide & slim
     for suffix, slim in (('', False), ('_slim', True)):
         tex = blank()
-        fill_pair(tex, 'body')
-        fill_pair(tex, 'arm_r', slim=slim)
-        fill_pair(tex, 'arm_l', slim=slim)
+        fill_exact(tex, 'body')
+        fill_exact(tex, 'arm_r', slim=slim)
+        fill_exact(tex, 'arm_l', slim=slim)
         tex.save(os.path.join(out_dir, f'gundala_costume_chest{suffix}.png'))
 
-    # leggings: upper 8 rows of the leg side faces + top
+    # leggings: upper 8 rows of Right/Left Leg(+Layer) side faces + top
     tex = blank()
     for key in ('leg_r', 'leg_l'):
-        fill_pair(tex, key, row_range=(0, 8), keep=('top', 'right', 'front', 'left', 'back'))
+        fill_exact(tex, key, row_range=(0, 8), keep=('top', 'right', 'front', 'left', 'back'))
     tex.save(os.path.join(out_dir, 'gundala_costume_legs.png'))
 
-    # boots: lower 4 rows of the leg side faces + bottom
+    # boots: lower 4 rows (foot) of Right/Left Leg(+Layer) side faces + bottom
     tex = blank()
     for key in ('leg_r', 'leg_l'):
-        fill_pair(tex, key, row_range=(8, 12), keep=('bottom', 'right', 'front', 'left', 'back'))
+        fill_exact(tex, key, row_range=(8, 12), keep=('bottom', 'right', 'front', 'left', 'back'))
     tex.save(os.path.join(out_dir, 'gundala_costume_boots.png'))
 
     # vanilla armor texture replacement (transparent) -- copied from RzfanUniverse
@@ -322,10 +289,6 @@ def build_pack():
             "textures": f"{NS}:textures/models/empty.png",
             "render_layers": [f"{NS}:{layer}"],
         }
-        if item == 'gundala_helmet':
-            # The costume lives only in the hat region, so the wearer's own
-            # skin hat must not poke out around it.
-            renderer["hide_second_layer"] = [{"type": "palladium:true"}]
         write_json(os.path.join(PACK, 'assets', NS, 'palladium', 'armor_renderers', f'{item}.json'),
                    renderer)
 
