@@ -25,15 +25,16 @@ repack the arm faces to 3-wide boxes (depth stays 4, like the player slim
 model), which a slim player model requires.
 
 The costume textures are the armor renderers' textures, drawn on the armor
-model (a separate instance from the player model), and every armor renderer
-sets hide_second_layer: Palladium hides the wearer's own skin overlay parts
-for worn slots only (helmet -> hat, chestplate -> jacket/sleeves,
-leggings/boots -> pants), while the suit's own layers stay visible on the
-armor model. Removing a piece brings that slot's player skin layer back. The
-chestplate uses model_type "humanoid" because vanilla's setPartVisibility
-(setAllVisible(false), then only base parts back on) leaves jacket/sleeves
-disabled on a PlayerModel armor model, while HumanoidModel.allParts()
-excludes them so they stay visible and render through the part tree.
+model (a separate instance from the player model). Helmet/leggings/boots set
+hide_second_layer: Palladium hides the wearer's own skin overlay parts for
+worn slots only (helmet -> hat, leggings/boots -> pants), while the suit's
+hat stays visible on the armor model. Removing a piece brings that slot's
+player skin layer back. The chestplate is the exception: vanilla's
+setPartVisibility leaves jacket/sleeves disabled on the armor model, and on
+the player model their visibility follows the wearer's skin metadata, so its
+armor texture base regions carry the layer art (always visible) and a backed
+skin_overlay adds the inflated jacket/sleeves whenever the wearer's skin
+has those layers enabled.
 
 Run:  python3 design/gundala/tools/build_palladium_pack.py
 """
@@ -122,31 +123,62 @@ def build_textures(skin, out_dir):
     def blank():
         return Image.new('RGBA', (64, 64), (0, 0, 0, 0))
 
-    def fill_exact(canvas, key, slim=False, row_range=None, keep=None):
+    def fill_exact(canvas, key, slim=False, row_range=None, keep=None, carry_base=False):
         # Base cube into its own UV region, Layer cube into its own UV
-        # region, texel-for-texel exactly as authored in Blockbench.
+        # region, texel-for-texel exactly as authored in Blockbench. With
+        # carry_base, the base region instead carries base-under-layer (what
+        # Blockbench renders): used by the chestplate, whose jacket/sleeve
+        # parts cannot be relied on -- vanilla disables them on the armor
+        # model, and on the player model their visibility comes from the
+        # wearer's skin metadata.
         (bx, by, w, h, d), (ox, oy) = BOXES[key]
         keep = keep or ('top', 'bottom', 'right', 'front', 'left', 'back')
-        for outer, origin in ((False, (bx, by)), (True, (ox, oy))):
-            faces = exact_faces(skin, key, outer=outer)
-            fw = w
-            if slim and key in ('arm_r', 'arm_l'):
-                faces = slim_arm_faces(faces)
-                fw = 3
-            paste_box(canvas, faces, origin, fw, h, d, row_range, keep)
+        base_faces = exact_faces(skin, key, outer=False)
+        layer_faces = exact_faces(skin, key, outer=True)
+        fw = w
+        if slim and key in ('arm_r', 'arm_l'):
+            base_faces = slim_arm_faces(base_faces)
+            layer_faces = slim_arm_faces(layer_faces)
+            fw = 3
+        if carry_base:
+            base_faces = {name: Image.alpha_composite(base_faces[name], layer_faces[name])
+                          for name in base_faces}
+        paste_box(canvas, base_faces, (bx, by), fw, h, d, row_range, keep)
+        paste_box(canvas, layer_faces, (ox, oy), fw, h, d, row_range, keep)
 
     # helmet: Head + Hat Layer, exactly as authored in Blockbench
     tex = blank()
     fill_exact(tex, 'head')
     tex.save(os.path.join(out_dir, 'gundala_costume_helmet.png'))
 
-    # chestplate: Body(+Layer) + Right/Left Arm(+Layer), wide & slim
+    # chestplate: Body(+Layer) + Right/Left Arm(+Layer), wide & slim; the
+    # base regions carry the layer art (see fill_exact carry_base)
     for suffix, slim in (('', False), ('_slim', True)):
         tex = blank()
-        fill_exact(tex, 'body')
-        fill_exact(tex, 'arm_r', slim=slim)
-        fill_exact(tex, 'arm_l', slim=slim)
+        fill_exact(tex, 'body', carry_base=True)
+        fill_exact(tex, 'arm_r', slim=slim, carry_base=True)
+        fill_exact(tex, 'arm_l', slim=slim, carry_base=True)
         tex.save(os.path.join(out_dir, f'gundala_costume_chest{suffix}.png'))
+
+    # chest overlay (jacket + sleeves) for the skin_overlay render layer:
+    # backed layer shells only (base texel under transparent layer texels),
+    # base regions transparent. Renders the inflated jacket/sleeves whenever
+    # the wearer's skin has those layers enabled.
+    for suffix, slim in (('', False), ('_slim', True)):
+        tex = blank()
+        for key in ('body', 'arm_r', 'arm_l'):
+            (bx, by, w, h, d), (ox, oy) = BOXES[key]
+            base_faces = exact_faces(skin, key, outer=False)
+            layer_faces = exact_faces(skin, key, outer=True)
+            fw = w
+            if slim and key in ('arm_r', 'arm_l'):
+                base_faces = slim_arm_faces(base_faces)
+                layer_faces = slim_arm_faces(layer_faces)
+                fw = 3
+            backed = {name: Image.alpha_composite(base_faces[name], layer_faces[name])
+                      for name in base_faces}
+            paste_box(tex, backed, (ox, oy), fw, h, d)
+        tex.save(os.path.join(out_dir, f'gundala_costume_chest_overlay{suffix}.png'))
 
     # leggings: upper 8 rows of Right/Left Leg(+Layer) side faces + top
     tex = blank()
@@ -307,19 +339,33 @@ def build_pack():
     }
     for item, texture in armor_textures.items():
         renderer = {
-            # The chestplate uses a plain HumanoidModel: vanilla's
-            # setPartVisibility calls setAllVisible(false) and only re-enables
-            # base parts, which disables jacket/sleeves on a PlayerModel
-            # armor model. HumanoidModel.allParts() excludes jacket/sleeves,
-            # so on a HumanoidModel they stay visible and render via the
-            # part tree (sleeves follow the arms they are nested under).
-            "model_type": "humanoid" if item == 'gundala_chestplate' else "minecraft:player",
+            "model_type": "minecraft:player",
             "model_layers": {"normal": "minecraft:player", "slim": "minecraft:player_slim"},
             "textures": texture,
-            "hide_second_layer": [{"type": "palladium:true"}],
         }
+        if item == 'gundala_chestplate':
+            # Jacket/sleeves: vanilla setPartVisibility leaves them disabled
+            # on the armor model, and on the player model their visibility
+            # follows the wearer's skin metadata. The armor texture's base
+            # regions carry the layer art (always visible), and this backed
+            # skin_overlay adds the inflated shells whenever the wearer's
+            # skin has jacket/sleeves enabled. No hide_second_layer here:
+            # the backed shells cover the wearer's jacket/sleeves.
+            renderer["render_layers"] = [f"{NS}:gundala_costume_chest_overlay"]
+        else:
+            renderer["hide_second_layer"] = [{"type": "palladium:true"}]
         write_json(os.path.join(PACK, 'assets', NS, 'palladium', 'armor_renderers', f'{item}.json'),
                    renderer)
+
+    write_json(os.path.join(PACK, 'assets', NS, 'palladium', 'render_layers',
+                            'gundala_costume_chest_overlay.json'), {
+        "type": "palladium:skin_overlay",
+        "render_type": "solid",
+        "texture": {
+            "normal": f"{NS}:textures/models/gundala_costume_chest_overlay.png",
+            "slim": f"{NS}:textures/models/gundala_costume_chest_overlay_slim.png",
+        },
+    })
 
     # (No skin_overlay render layers: the costume textures are the armor
     # textures above, drawn on the armor model.)
