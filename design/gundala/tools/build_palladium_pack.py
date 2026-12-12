@@ -373,8 +373,8 @@ def build_pack():
         return [{
             "type": "palladium:lightning",
             "body_part": body_part,
-            "glow_color": "#FFDD44",
-            "core_color": "#FFF6C0",
+            "glow_color": "#3399FF",
+            "core_color": "#DFF2FF",
             "rainbow": False,
             "glow_opacity": 1,
             "core_opacity": 1,
@@ -396,6 +396,28 @@ def build_pack():
     beams_dir = os.path.join(PACK, 'assets', NS, 'palladium', 'energy_beams')
     write_json(os.path.join(beams_dir, 'gundala_fist.json'), beam('right_arm', [2.5, 0.7]))
     write_json(os.path.join(beams_dir, 'gundala_hands_right.json'), beam('right_arm', [4.0, 1.0]))
+
+    # Blue strike sparks (palladium:particles emitter, all body parts)
+    def spark_emitter(body_part, amount, offset, offset_random):
+        return {
+            "body_part": body_part,
+            "amount": amount,
+            "offset": offset,
+            "offset_random": offset_random,
+            "motion": [0, -0.5, 0],
+            "motion_random": [2.5, 2.5, 2.5],
+            "visible_in_first_person": True,
+        }
+
+    write_json(os.path.join(PACK, 'assets', NS, 'palladium', 'particle_emitters',
+                            'gundala_spark.json'), [
+        spark_emitter('head', 2, [0, 4, 0], [3, 3, 3]),
+        spark_emitter('body', 3, [0, 6, 0], [5, 11, 5]),
+        spark_emitter('right_arm', 1, [0, 0, 0], [3, 6, 3]),
+        spark_emitter('left_arm', 1, [0, 0, 0], [3, 6, 3]),
+        spark_emitter('right_leg', 1, [0, -4, 0], [3, 6, 3]),
+        spark_emitter('left_leg', 1, [0, -4, 0], [3, 6, 3]),
+    ])
     write_json(os.path.join(beams_dir, 'gundala_hands_left.json'), beam('left_arm', [4.0, 1.0]))
 
     # ---- power (no Daya resource: skills are gated only by the full-set
@@ -419,15 +441,43 @@ def build_pack():
 
     abilities = {}
 
-    # Serapan Petir: lightning immunity while suited
+    # Master toggle: every power below is gated on this being enabled, so
+    # pressing its key (bind to R) brings the power list up and makes the
+    # skills usable, pressing again removes them.
+    ab = ability_base("Gundala Mode", "minecraft:lightning_rod", bar_color='yellow',
+                      list_index=0,
+                      description="Press R to toggle Gundala powers on/off.")
+    ab["type"] = "palladium:dummy"
+    ab["conditions"] = {
+        "enabling": [{"type": "palladium:toggle", "cooldown": 0, "key_type": "key_bind",
+                      "needs_empty_hand": False, "allow_scrolling_when_crouching": True}],
+        "unlocking": FULL_SET_UNLOCK,
+    }
+    abilities["gundala_toggle"] = ab
+
+    TOGGLE_ON = {"type": "palladium:ability_enabled", "ability": "gundala_toggle"}
+
+    # Serapan Petir: lightning immunity while suited and toggled on
     ab = ability_base('null', 'minecraft:lightning_rod', bar_color='light_gray',
                       hidden=True, hidden_in_bar=True)
     ab["type"] = "palladium:damage_immunity"
     # TagKeyListProperty parses plain ids -- a leading '#' is a command-syntax
     # convention and makes the whole power fail to load.
     ab["damage_sources"] = ["minecraft:is_lightning"]
-    ab["conditions"] = {"enabling": [], "unlocking": FULL_SET_UNLOCK}
+    ab["conditions"] = {"enabling": [TOGGLE_ON], "unlocking": FULL_SET_UNLOCK}
     abilities["serapan_petir"] = ab
+
+    # Blue sparks while burning right after a strike (a lightning hit sets
+    # the wearer on fire; Palladium-native particles, no script).
+    ab = ability_base('null', 'minecraft:lightning_rod', bar_color='light_gray',
+                      hidden=True, hidden_in_bar=True)
+    ab["type"] = "palladium:particles"
+    ab["emitter"] = [f"{NS}:gundala_spark"]
+    ab["particle_type"] = "minecraft:dust"
+    ab["options"] = "0.35 0.65 1.0 1.4"
+    ab["conditions"] = {"enabling": [{"type": "palladium:is_on_fire"}, TOGGLE_ON],
+                        "unlocking": FULL_SET_UNLOCK}
+    abilities["gundala_spark"] = ab
 
     # (No skin_change ability: per-slot hide_second_layer on the armor
     # renderers hides the wearer's own skin layers for worn slots only --
@@ -441,6 +491,7 @@ def build_pack():
             {"type": "palladium:activation", "cooldown": 20, "ticks": 8,
              "key_type": "key_bind", "needs_empty_hand": False,
              "allow_scrolling_when_crouching": True},
+            TOGGLE_ON,
         ],
         "One-handed lightning punch.",
     )
@@ -449,6 +500,7 @@ def build_pack():
         [
             {"type": "palladium:held", "cooldown": 160, "key_type": "key_bind",
              "needs_empty_hand": True},
+            TOGGLE_ON,
         ],
         "Two-handed lightning barrage. Needs an empty main hand.",
     )
@@ -457,6 +509,7 @@ def build_pack():
         [
             {"type": "palladium:held", "cooldown": 160, "key_type": "key_bind",
              "needs_empty_hand": True},
+            TOGGLE_ON,
         ],
         "Two-handed lightning barrage. Needs an empty main hand.",
     )
@@ -477,6 +530,7 @@ def build_pack():
             {"type": "palladium:activation", "cooldown": 200, "ticks": 1,
              "key_type": "key_bind", "needs_empty_hand": False,
              "allow_scrolling_when_crouching": True},
+            TOGGLE_ON,
         ],
         "unlocking": FULL_SET_UNLOCK,
     }
