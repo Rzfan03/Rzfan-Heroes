@@ -374,10 +374,9 @@ def build_pack():
     })
 
     def daya_gate(min_score):
-        # Palladium renames this property to `objective_name`; accept both keys.
+        # The JSON key is `objective_name` (the wiki says `objective`).
         return {
             "type": "palladium:objective_score",
-            "objective": "rzfan_daya",
             "objective_name": "rzfan_daya",
             "min_score": min_score,
         }
@@ -489,6 +488,12 @@ def build_pack():
         "gui_display_type": "tree",
         "abilities": abilities,
     })
+
+    # ---- KubeJS Daya economy (the only Daya source in the port)
+    script_dir = os.path.join(PACK, 'assets', NS, 'kubejs_scripts')
+    os.makedirs(script_dir, exist_ok=True)
+    shutil.copyfile(os.path.join(HERE, '..', 'palladium', 'gundala.js'),
+                    os.path.join(script_dir, 'gundala.js'))
 
     # ---- lang
     write_json(os.path.join(PACK, 'assets', NS, 'lang', 'en_us.json'), {
