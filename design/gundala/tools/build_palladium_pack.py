@@ -16,16 +16,21 @@ Mirrors the layout of the author's RzfanUniverse pack:
     data/rzfanheroes/tracked_scores.json                (rzfan_daya objective)
     data/rzfanheroes/palladium/powers/gundala.json
 
-Costume textures come from the user's Blockbench skin
-(design/gundala/source-skin.png = gundala-costum.png): Head/Hat Layer,
-Body/Body Layer, Right/Left Arm(+Layer), Right/Left Leg(+Layer). Layer texels
-stay untouched in their own UV regions. The base regions carry base-under-
-layer -- exactly what Blockbench renders -- because Palladium's
-hide_second_layer (set on every armor renderer below) hides the shared
-model's overlay parts (the wearer's hair/jacket/pants) for the whole render;
-carrying the suit's layer art on the base parts keeps the full suit visible
-while the player's own skin layers are gone. Slim variants only repack the
-arm faces to 3-wide boxes (depth stays 4, like the player slim model).
+Costume textures are copied texel-for-texel from the user's Blockbench skin
+(design/gundala/source-skin.png = gundala-costum.png): every base cube and its
+Layer cube keep their own UV region in the 64x64 layout -- Head/Hat Layer,
+Body/Body Layer, Right/Left Arm(+Layer), Right/Left Leg(+Layer) -- exactly as
+authored. Nothing is composited, solidified or redrawn. Slim variants only
+repack the arm faces to 3-wide boxes (depth stays 4, like the player slim
+model), which a slim player model requires.
+
+While the full set is worn, a palladium:skin_change ability also replaces the
+wearer's own skin with this same Gundala skin (wide or slim variant by player
+model type). That is what removes the wearer's hair/jacket/pants layers from
+poking through the suit: the skin underneath is the suit's own skin, so its
+layers and the costume's layers coincide. (Palladium's hide_second_layer
+cannot do this job here -- it hides the shared model's overlay parts for the
+whole render, costume layers included.)
 
 Run:  python3 design/gundala/tools/build_palladium_pack.py
 """
@@ -115,25 +120,17 @@ def build_textures(skin, out_dir):
         return Image.new('RGBA', (64, 64), (0, 0, 0, 0))
 
     def fill_exact(canvas, key, slim=False, row_range=None, keep=None):
-        # Layer cube texels go into the layer UV region untouched.
-        # The BASE region carries base-under-layer (exactly what Blockbench
-        # renders): Palladium's hide_second_layer hides the shared model's
-        # overlay parts for the whole render, player skin and costume alike,
-        # so the suit's layer art must live on the base parts to stay visible
-        # while the wearer's own hair/jacket/pants layers are hidden.
+        # Base cube into its own UV region, Layer cube into its own UV
+        # region, texel-for-texel exactly as authored in Blockbench.
         (bx, by, w, h, d), (ox, oy) = BOXES[key]
         keep = keep or ('top', 'bottom', 'right', 'front', 'left', 'back')
-        base_faces = exact_faces(skin, key, outer=False)
-        layer_faces = exact_faces(skin, key, outer=True)
-        fw = w
-        if slim and key in ('arm_r', 'arm_l'):
-            base_faces = slim_arm_faces(base_faces)
-            layer_faces = slim_arm_faces(layer_faces)
-            fw = 3
-        carried = {name: Image.alpha_composite(base_faces[name], layer_faces[name])
-                   for name in base_faces}
-        paste_box(canvas, carried, (bx, by), fw, h, d, row_range, keep)
-        paste_box(canvas, layer_faces, (ox, oy), fw, h, d, row_range, keep)
+        for outer, origin in ((False, (bx, by)), (True, (ox, oy))):
+            faces = exact_faces(skin, key, outer=outer)
+            fw = w
+            if slim and key in ('arm_r', 'arm_l'):
+                faces = slim_arm_faces(faces)
+                fw = 3
+            paste_box(canvas, faces, origin, fw, h, d, row_range, keep)
 
     # helmet: Head + Hat Layer, exactly as authored in Blockbench
     tex = blank()
@@ -159,6 +156,20 @@ def build_textures(skin, out_dir):
     for key in ('leg_r', 'leg_l'):
         fill_exact(tex, key, row_range=(8, 12), keep=('bottom', 'right', 'front', 'left', 'back'))
     tex.save(os.path.join(out_dir, 'gundala_costume_boots.png'))
+
+    # Forced player skins for palladium:skin_change while the full set is
+    # worn: the wide skin as-is, plus a slim-arm repack for slim players.
+    skin.save(os.path.join(out_dir, 'gundala_skin.png'))
+    slim_skin = skin.copy()
+    clear = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    for cx, cy in ((40, 16), (40, 32), (32, 48), (48, 48)):
+        slim_skin.paste(clear, (cx, cy))
+    for key in ('arm_r', 'arm_l'):
+        (bx, by, w, h, d), (ox, oy) = BOXES[key]
+        for outer, origin in ((False, (bx, by)), (True, (ox, oy))):
+            paste_box(slim_skin, slim_arm_faces(exact_faces(skin, key, outer=outer)),
+                      origin, 3, h, d)
+    slim_skin.save(os.path.join(out_dir, 'gundala_skin_slim.png'))
 
     # vanilla armor texture replacement (transparent) -- copied from RzfanUniverse
     src_empty = os.path.join(RU_PACK, 'assets', 'ru', 'textures', 'models', 'empty.png')
@@ -300,11 +311,6 @@ def build_pack():
             "model_layers": {"normal": "minecraft:player", "slim": "minecraft:player_slim"},
             "textures": f"{NS}:textures/models/empty.png",
             "render_layers": [f"{NS}:{layer}"],
-            # Hide the wearer's own skin second layers (hair, jacket/sleeves,
-            # pants) while this piece is worn, so they cannot poke through
-            # the suit. The suit's layer art is carried on the base parts
-            # (see build_textures), so it stays fully visible.
-            "hide_second_layer": [{"type": "palladium:true"}],
         }
         write_json(os.path.join(PACK, 'assets', NS, 'palladium', 'armor_renderers', f'{item}.json'),
                    renderer)
@@ -411,6 +417,25 @@ def build_pack():
     ab["damage_sources"] = ["minecraft:is_lightning"]
     ab["conditions"] = {"enabling": [], "unlocking": FULL_SET_UNLOCK}
     abilities["serapan_petir"] = ab
+
+    # While the full set is worn, replace the wearer's own skin with the
+    # Gundala skin itself (variant by player model type). This removes the
+    # wearer's hair/jacket/pants layers from poking through the suit without
+    # hiding the suit's own second layers.
+    for skin_name, skin_tex, model_type, enabling in (
+        ("gundala_skin_wide", f"{NS}:textures/models/gundala_skin.png", "normal",
+         [{"type": "palladium:not", "conditions": [{"type": "palladium:small_arms"}]}]),
+        ("gundala_skin_slim", f"{NS}:textures/models/gundala_skin_slim.png", "slim",
+         [{"type": "palladium:small_arms"}]),
+    ):
+        ab = ability_base('null', 'minecraft:lightning_rod', bar_color='light_gray',
+                          hidden=True, hidden_in_bar=True)
+        ab["type"] = "palladium:skin_change"
+        ab["texture"] = skin_tex
+        ab["model_type"] = model_type
+        ab["priority"] = 10
+        ab["conditions"] = {"enabling": enabling, "unlocking": FULL_SET_UNLOCK}
+        abilities[skin_name] = ab
 
     abilities["lightning_fist"] = beam_ability(
         "Lightning Fist", "minecraft:lightning_rod", "gundala_fist", 10, 4.5,
