@@ -24,14 +24,12 @@ authored. Nothing is composited, solidified or redrawn. Slim variants only
 repack the arm faces to 3-wide boxes (depth stays 4, like the player slim
 model), which a slim player model requires.
 
-While any suit piece is worn, a palladium:skin_change ability also replaces the
-wearer's own skin with this same Gundala skin (model_type "keep" -- slim
-models sample the wide arm faces cropped to 3 wide at the same origins out of
-the box). That removes the wearer's hair/jacket/pants layers from
-poking through the suit: the skin underneath is the suit's own skin, so its
-layers and the costume's layers coincide. (Palladium's hide_second_layer
-cannot do this job here -- it hides the shared model's overlay parts for the
-whole render, costume layers included.)
+The costume textures are the armor renderers' textures, drawn on the armor
+model (a separate instance from the player model), and every armor renderer
+sets hide_second_layer: Palladium hides the wearer's own skin overlay parts
+for worn slots only (helmet -> hat, chestplate -> jacket/sleeves,
+leggings/boots -> pants), while the suit's second layers stay visible on the
+armor model. Removing a piece brings that slot's player skin layer back.
 
 Run:  python3 design/gundala/tools/build_palladium_pack.py
 """
@@ -158,10 +156,8 @@ def build_textures(skin, out_dir):
         fill_exact(tex, key, row_range=(8, 12), keep=('bottom', 'right', 'front', 'left', 'back'))
     tex.save(os.path.join(out_dir, 'gundala_costume_boots.png'))
 
-    # Forced player skin for palladium:skin_change while the full set is
-    # worn (model_type "keep" -- slim models sample the same arm origins
-    # cropped to 3 wide, so this one wide skin serves both model types).
-    skin.save(os.path.join(out_dir, 'gundala_skin.png'))
+    # (No forced player skin: per-slot hide_second_layer on the armor
+    # renderers handles the wearer's own skin layers.)
 
     # vanilla armor texture replacement (transparent) -- copied from RzfanUniverse
     src_empty = os.path.join(RU_PACK, 'assets', 'ru', 'textures', 'models', 'empty.png')
@@ -290,41 +286,33 @@ def build_pack():
             "textures": {"layer0": f"{NS}:item/{piece}"},
         })
 
-    # ---- armor renderers + render layers (costume)
-    renderers = {
-        'gundala_helmet': 'gundala_costume_helmet',
-        'gundala_chestplate': 'gundala_costume_chest',
-        'gundala_leggings': 'gundala_costume_legs',
-        'gundala_boots': 'gundala_costume_boots',
+    # ---- armor renderers: the costume IS the armor texture, drawn on the
+    # armor model (a separate instance from the player model). hide_second_
+    # layer hides only the wearer's own skin overlay parts, per worn slot
+    # (head -> hat, chest -> jacket/sleeves, legs/feet -> pants); the suit's
+    # second layers stay visible because they render on the armor model.
+    # Piece removed -> that slot's player skin layer shows again.
+    armor_textures = {
+        'gundala_helmet': f"{NS}:textures/models/gundala_costume_helmet.png",
+        'gundala_chestplate': {
+            "normal": f"{NS}:textures/models/gundala_costume_chest.png",
+            "slim": f"{NS}:textures/models/gundala_costume_chest_slim.png",
+        },
+        'gundala_leggings': f"{NS}:textures/models/gundala_costume_legs.png",
+        'gundala_boots': f"{NS}:textures/models/gundala_costume_boots.png",
     }
-    for item, layer in renderers.items():
+    for item, texture in armor_textures.items():
         renderer = {
             "model_type": "minecraft:player",
             "model_layers": {"normal": "minecraft:player", "slim": "minecraft:player_slim"},
-            "textures": f"{NS}:textures/models/empty.png",
-            "render_layers": [f"{NS}:{layer}"],
+            "textures": texture,
+            "hide_second_layer": [{"type": "palladium:true"}],
         }
         write_json(os.path.join(PACK, 'assets', NS, 'palladium', 'armor_renderers', f'{item}.json'),
                    renderer)
 
-    def skin_layer(texture):
-        return {"type": "palladium:skin_overlay", "render_type": "solid", "texture": texture}
-
-    write_json(os.path.join(PACK, 'assets', NS, 'palladium', 'render_layers',
-                            'gundala_costume_helmet.json'),
-               skin_layer(f"{NS}:textures/models/gundala_costume_helmet.png"))
-    write_json(os.path.join(PACK, 'assets', NS, 'palladium', 'render_layers',
-                            'gundala_costume_chest.json'),
-               skin_layer({
-                   "normal": f"{NS}:textures/models/gundala_costume_chest.png",
-                   "slim": f"{NS}:textures/models/gundala_costume_chest_slim.png",
-               }))
-    write_json(os.path.join(PACK, 'assets', NS, 'palladium', 'render_layers',
-                            'gundala_costume_legs.json'),
-               skin_layer(f"{NS}:textures/models/gundala_costume_legs.png"))
-    write_json(os.path.join(PACK, 'assets', NS, 'palladium', 'render_layers',
-                            'gundala_costume_boots.json'),
-               skin_layer(f"{NS}:textures/models/gundala_costume_boots.png"))
+    # (No skin_overlay render layers: the costume textures are the armor
+    # textures above, drawn on the armor model.)
 
     # ---- energy beams (lightning)
     def beam(body_part, size):
@@ -410,23 +398,11 @@ def build_pack():
     ab["conditions"] = {"enabling": [], "unlocking": FULL_SET_UNLOCK}
     abilities["serapan_petir"] = ab
 
-    # While ANY suit piece is worn, replace the wearer's own skin with the
-    # Gundala skin itself. This removes the wearer's hair/jacket/pants layers
-    # from poking through the remaining pieces when an individual piece is
-    # taken off, without hiding the suit's own second layers. model_type
-    # "keep": a slim player model samples the wide skin's arm faces at the
-    # same origins cropped to 3 wide, which is exactly the slim layout, so
-    # one texture serves both model types. (The small_arms condition is not
-    # applicable in ability data and breaks power parsing.)
-    ab = ability_base('null', 'minecraft:lightning_rod', bar_color='light_gray',
-                      hidden=True, hidden_in_bar=True)
-    ab["type"] = "palladium:skin_change"
-    ab["texture"] = f"{NS}:textures/models/gundala_skin.png"
-    ab["model_type"] = "keep"
-    ab["priority"] = 10
-    ab["conditions"] = {"enabling": [],
-                        "unlocking": [{"type": "palladium:or", "conditions": FULL_SET_UNLOCK}]}
-    abilities["gundala_skin"] = ab
+    # (No skin_change ability: per-slot hide_second_layer on the armor
+    # renderers hides the wearer's own skin layers for worn slots only --
+    # helmet off shows the player's hair again, leggings off shows the
+    # player's pants again, while the suit's layers render on the armor
+    # model and stay visible.)
 
     abilities["lightning_fist"] = beam_ability(
         "Lightning Fist", "minecraft:lightning_rod", "gundala_fist", 10, 4.5,
