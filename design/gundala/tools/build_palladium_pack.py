@@ -11,9 +11,7 @@ Mirrors the layout of the author's RzfanUniverse pack:
     assets/rzfanheroes/textures/models/*.png            (cut from the skin)
     assets/rzfanheroes/textures/item/*.png              (item icons)
     assets/rzfanheroes/textures/icon/*.png              (power icon)
-    assets/rzfanheroes/kubejs_scripts/gundala.js        (Daya economy)
     assets/rzfanheroes/lang/*.json
-    data/rzfanheroes/tracked_scores.json                (rzfan_daya objective)
     data/rzfanheroes/palladium/powers/gundala.json
 
 Costume textures are copied texel-for-texel from the user's Blockbench skin
@@ -400,31 +398,8 @@ def build_pack():
     write_json(os.path.join(beams_dir, 'gundala_hands_right.json'), beam('right_arm', [4.0, 1.0]))
     write_json(os.path.join(beams_dir, 'gundala_hands_left.json'), beam('left_arm', [4.0, 1.0]))
 
-    # ---- tracked score + power
-    write_json(os.path.join(PACK, 'data', NS, 'tracked_scores.json'), {
-        "objectives": ["rzfan_daya"],
-    })
-
-    def daya_gate(min_score):
-        # The JSON key is `objective_name` (the wiki says `objective`).
-        return {
-            "type": "palladium:objective_score",
-            "objective_name": "rzfan_daya",
-            "min_score": min_score,
-        }
-
-    def spend_ability(name, cost, source_ability):
-        ab = ability_base('null', 'minecraft:lightning_rod', bar_color='light_gray',
-                          hidden=True, hidden_in_bar=True)
-        ab["type"] = "palladium:command"
-        ab["first_tick_commands"] = [f"scoreboard players remove @s rzfan_daya {cost}"]
-        ab["commands"] = []
-        ab["last_tick_commands"] = []
-        ab["conditions"] = {
-            "enabling": [{"type": "palladium:ability_first_tick", "ability_id": source_ability}],
-            "unlocking": FULL_SET_UNLOCK,
-        }
-        return name, ab
+    # ---- power (no Daya resource: skills are gated only by the full-set
+    # unlock and their own cooldowns)
 
     def beam_ability(title, icon, beam_id, damage, max_distance, enabling, description):
         ab = ability_base(title, icon, description=description)
@@ -444,7 +419,7 @@ def build_pack():
 
     abilities = {}
 
-    # Serapan Petir: lightning immunity while suited (Daya gain is in the KubeJS script)
+    # Serapan Petir: lightning immunity while suited
     ab = ability_base('null', 'minecraft:lightning_rod', bar_color='light_gray',
                       hidden=True, hidden_in_bar=True)
     ab["type"] = "palladium:damage_immunity"
@@ -466,31 +441,28 @@ def build_pack():
             {"type": "palladium:activation", "cooldown": 20, "ticks": 8,
              "key_type": "key_bind", "needs_empty_hand": False,
              "allow_scrolling_when_crouching": True},
-            daya_gate(15),
         ],
-        "One-handed lightning punch. Needs 15 Daya.",
+        "One-handed lightning punch.",
     )
     abilities["sambaran_dua_tangan_right"] = beam_ability(
         "Sambaran Dua Tangan", "minecraft:lightning_rod", "gundala_hands_right", 9, 13,
         [
             {"type": "palladium:held", "cooldown": 160, "key_type": "key_bind",
              "needs_empty_hand": True},
-            daya_gate(30),
         ],
-        "Two-handed lightning barrage. Needs 30 Daya and an empty main hand.",
+        "Two-handed lightning barrage. Needs an empty main hand.",
     )
     abilities["sambaran_dua_tangan_left"] = beam_ability(
         "Sambaran Dua Tangan", "minecraft:lightning_rod", "gundala_hands_left", 9, 13,
         [
             {"type": "palladium:held", "cooldown": 160, "key_type": "key_bind",
              "needs_empty_hand": True},
-            daya_gate(30),
         ],
-        "Two-handed lightning barrage. Needs 30 Daya and an empty main hand.",
+        "Two-handed lightning barrage. Needs an empty main hand.",
     )
 
     ab = ability_base("Sambaran Badai", "minecraft:lightning_rod",
-                      description="Lightning strikes every entity around you. Needs 40 Daya.")
+                      description="Lightning strikes every entity around you.")
     ab["type"] = "palladium:command"
     ab["first_tick_commands"] = [
         "execute as @e[distance=1..7,type=!minecraft:player,type=!minecraft:item,"
@@ -505,18 +477,10 @@ def build_pack():
             {"type": "palladium:activation", "cooldown": 200, "ticks": 1,
              "key_type": "key_bind", "needs_empty_hand": False,
              "allow_scrolling_when_crouching": True},
-            daya_gate(40),
         ],
         "unlocking": FULL_SET_UNLOCK,
     }
     abilities["sambaran_badai"] = ab
-
-    for name, ab in (
-        spend_ability("fist_spend", 15, "lightning_fist"),
-        spend_ability("hands_spend", 30, "sambaran_dua_tangan_right"),
-        spend_ability("storm_spend", 40, "sambaran_badai"),
-    ):
-        abilities[name] = ab
 
     write_json(os.path.join(PACK, 'data', NS, 'palladium', 'powers', 'gundala.json'), {
         "name": "gundala",
@@ -526,12 +490,6 @@ def build_pack():
         "gui_display_type": "tree",
         "abilities": abilities,
     })
-
-    # ---- KubeJS Daya economy (the only Daya source in the port)
-    script_dir = os.path.join(PACK, 'assets', NS, 'kubejs_scripts')
-    os.makedirs(script_dir, exist_ok=True)
-    shutil.copyfile(os.path.join(HERE, '..', 'palladium', 'gundala.js'),
-                    os.path.join(script_dir, 'gundala.js'))
 
     # ---- lang
     write_json(os.path.join(PACK, 'assets', NS, 'lang', 'en_us.json'), {
