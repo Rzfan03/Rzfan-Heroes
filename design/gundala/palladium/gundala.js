@@ -172,9 +172,9 @@ EntityEvents.spawned((event) => {
     const bolt = event.entity;
     if (!bolt || bolt.type !== 'minecraft:lightning_bolt') return;
     try {
-        const players = playersOf(event);
-        if (players.length === 0) return;
-        players.forEach((player) => {
+        const boltPlayers = playersOf(event);
+        if (boltPlayers.length === 0) return;
+        boltPlayers.forEach((player) => {
             if (!isNear(player, bolt)) return;
             if (!hasFullSuit(player)) {
                 console.info('[gundala] strike ignored: full suit not worn');
@@ -255,8 +255,8 @@ try {
     ServerEvents.tick((event) => {
         serverTick++;
         try {
-            const players = playersOf(event);
-            players.forEach((player) => {
+            const onlinePlayers = playersOf(event);
+            onlinePlayers.forEach((player) => {
                 dropPendingFall(player);
                 if (event.tick % 40 !== 0) return;
                 const daya = getDaya(player);

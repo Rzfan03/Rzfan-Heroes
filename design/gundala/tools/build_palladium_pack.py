@@ -16,13 +16,15 @@ Mirrors the layout of the author's RzfanUniverse pack:
     data/rzfanheroes/tracked_scores.json                (rzfan_daya objective)
     data/rzfanheroes/palladium/powers/gundala.json
 
-Costume textures are copied texel-for-texel from the user's Blockbench skin
+Costume textures come from the user's Blockbench skin
 (design/gundala/source-skin.png = gundala-costum.png): every base cube and its
 Layer cube keep their own UV region in the 64x64 layout -- Head/Hat Layer,
-Body/Body Layer, Right/Left Arm(+Layer), Right/Left Leg(+Layer) -- exactly as
-authored. Nothing is composited, solidified or redrawn. Slim variants only
-repack the arm faces to 3-wide boxes (depth stays 4, like the player slim
-model), which a slim player model requires.
+Body/Body Layer, Right/Left Arm(+Layer), Right/Left Leg(+Layer). Base texels
+and painted layer texels are copied untouched. The only addition: a
+transparent layer texel takes the base texel that sits behind it in
+Blockbench, so the wearer's own skin layers (hair, jacket, pants) cannot poke
+through the inflated suit layer shells. Slim variants only repack the arm
+faces to 3-wide boxes (depth stays 4, like the player slim model).
 
 Run:  python3 design/gundala/tools/build_palladium_pack.py
 """
@@ -112,16 +114,26 @@ def build_textures(skin, out_dir):
         return Image.new('RGBA', (64, 64), (0, 0, 0, 0))
 
     def fill_exact(canvas, key, slim=False, row_range=None, keep=None):
-        # Base cube into its own UV region, Layer cube into its own UV region.
+        # Base cube into its own UV region, texel-for-texel.
+        # Layer cube into its own UV region too, but over the base texel: in
+        # Blockbench a transparent layer texel shows the base cube behind it,
+        # and in game that same spot would otherwise show the wearer's own
+        # skin layer (hair, jacket, pants) poking through the suit. Painted
+        # layer texels are copied untouched; only transparent ones take the
+        # base texel that was already visible behind them in Blockbench.
         (bx, by, w, h, d), (ox, oy) = BOXES[key]
         keep = keep or ('top', 'bottom', 'right', 'front', 'left', 'back')
-        for outer, origin in ((False, (bx, by)), (True, (ox, oy))):
-            faces = exact_faces(skin, key, outer=outer)
-            fw = w
-            if slim and key in ('arm_r', 'arm_l'):
-                faces = slim_arm_faces(faces)
-                fw = 3
-            paste_box(canvas, faces, origin, fw, h, d, row_range, keep)
+        base_faces = exact_faces(skin, key, outer=False)
+        layer_faces = exact_faces(skin, key, outer=True)
+        fw = w
+        if slim and key in ('arm_r', 'arm_l'):
+            base_faces = slim_arm_faces(base_faces)
+            layer_faces = slim_arm_faces(layer_faces)
+            fw = 3
+        paste_box(canvas, base_faces, (bx, by), fw, h, d, row_range, keep)
+        backed = {name: Image.alpha_composite(base_faces[name], layer_faces[name])
+                  for name in base_faces}
+        paste_box(canvas, backed, (ox, oy), fw, h, d, row_range, keep)
 
     # helmet: Head + Hat Layer, exactly as authored in Blockbench
     tex = blank()
