@@ -25,11 +25,15 @@ repack the arm faces to 3-wide boxes (depth stays 4, like the player slim
 model), which a slim player model requires.
 
 The costume textures are the armor renderers' textures, drawn on the armor
-model (a separate instance from the player model), and every armor renderer
-sets hide_second_layer: Palladium hides the wearer's own skin overlay parts
-for worn slots only (helmet -> hat, chestplate -> jacket/sleeves,
-leggings/boots -> pants), while the suit's second layers stay visible on the
-armor model. Removing a piece brings that slot's player skin layer back.
+model (a separate instance from the player model), and the helmet/leggings/
+boots renderers set hide_second_layer: Palladium hides the wearer's own skin
+overlay parts for worn slots only (helmet -> hat, leggings/boots -> pants),
+while the suit's hat (armor model part) stays visible. Removing a piece
+brings that slot's player skin layer back. One exception: vanilla's
+setPartVisibility never re-enables jacket/sleeves on the armor model, so the
+chestplate's Body Layer + arm layers are drawn by a skin_overlay render layer
+instead (backed layer shells, so the wearer's jacket/sleeves are covered),
+and the chestplate renderer does not hide the second layer.
 
 Run:  python3 design/gundala/tools/build_palladium_pack.py
 """
@@ -143,6 +147,27 @@ def build_textures(skin, out_dir):
         fill_exact(tex, 'arm_r', slim=slim)
         fill_exact(tex, 'arm_l', slim=slim)
         tex.save(os.path.join(out_dir, f'gundala_costume_chest{suffix}.png'))
+
+    # chest overlay (jacket + sleeves) for the skin_overlay render layer:
+    # backed layer shells only (base texel under transparent layer texels),
+    # base regions transparent -- the armor texture above already drew the
+    # base parts on the armor model, whose jacket/sleeves vanilla
+    # setPartVisibility never re-enables.
+    for suffix, slim in (('', False), ('_slim', True)):
+        tex = blank()
+        for key in ('body', 'arm_r', 'arm_l'):
+            (bx, by, w, h, d), (ox, oy) = BOXES[key]
+            base_faces = exact_faces(skin, key, outer=False)
+            layer_faces = exact_faces(skin, key, outer=True)
+            fw = w
+            if slim and key in ('arm_r', 'arm_l'):
+                base_faces = slim_arm_faces(base_faces)
+                layer_faces = slim_arm_faces(layer_faces)
+                fw = 3
+            backed = {name: Image.alpha_composite(base_faces[name], layer_faces[name])
+                      for name in base_faces}
+            paste_box(tex, backed, (ox, oy), fw, h, d)
+        tex.save(os.path.join(out_dir, f'gundala_costume_chest_overlay{suffix}.png'))
 
     # leggings: upper 8 rows of Right/Left Leg(+Layer) side faces + top
     tex = blank()
@@ -306,10 +331,28 @@ def build_pack():
             "model_type": "minecraft:player",
             "model_layers": {"normal": "minecraft:player", "slim": "minecraft:player_slim"},
             "textures": texture,
-            "hide_second_layer": [{"type": "palladium:true"}],
         }
+        if item == 'gundala_chestplate':
+            # Jacket/sleeves cannot render on the armor model (vanilla
+            # setPartVisibility leaves them disabled), so they come from a
+            # backed skin_overlay layer on the player model instead; the
+            # chestplate therefore does not hide the second layer -- the
+            # backed shells cover the wearer's jacket/sleeves.
+            renderer["render_layers"] = [f"{NS}:gundala_costume_chest_overlay"]
+        else:
+            renderer["hide_second_layer"] = [{"type": "palladium:true"}]
         write_json(os.path.join(PACK, 'assets', NS, 'palladium', 'armor_renderers', f'{item}.json'),
                    renderer)
+
+    write_json(os.path.join(PACK, 'assets', NS, 'palladium', 'render_layers',
+                            'gundala_costume_chest_overlay.json'), {
+        "type": "palladium:skin_overlay",
+        "render_type": "solid",
+        "texture": {
+            "normal": f"{NS}:textures/models/gundala_costume_chest_overlay.png",
+            "slim": f"{NS}:textures/models/gundala_costume_chest_overlay_slim.png",
+        },
+    })
 
     # (No skin_overlay render layers: the costume textures are the armor
     # textures above, drawn on the armor model.)
