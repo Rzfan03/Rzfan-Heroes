@@ -17,14 +17,15 @@ Mirrors the layout of the author's RzfanUniverse pack:
     data/rzfanheroes/palladium/powers/gundala.json
 
 Costume textures come from the user's Blockbench skin
-(design/gundala/source-skin.png = gundala-costum.png): every base cube and its
-Layer cube keep their own UV region in the 64x64 layout -- Head/Hat Layer,
-Body/Body Layer, Right/Left Arm(+Layer), Right/Left Leg(+Layer). Base texels
-and painted layer texels are copied untouched. The only addition: a
-transparent layer texel takes the base texel that sits behind it in
-Blockbench, so the wearer's own skin layers (hair, jacket, pants) cannot poke
-through the inflated suit layer shells. Slim variants only repack the arm
-faces to 3-wide boxes (depth stays 4, like the player slim model).
+(design/gundala/source-skin.png = gundala-costum.png): Head/Hat Layer,
+Body/Body Layer, Right/Left Arm(+Layer), Right/Left Leg(+Layer). Layer texels
+stay untouched in their own UV regions. The base regions carry base-under-
+layer -- exactly what Blockbench renders -- because Palladium's
+hide_second_layer (set on every armor renderer below) hides the shared
+model's overlay parts (the wearer's hair/jacket/pants) for the whole render;
+carrying the suit's layer art on the base parts keeps the full suit visible
+while the player's own skin layers are gone. Slim variants only repack the
+arm faces to 3-wide boxes (depth stays 4, like the player slim model).
 
 Run:  python3 design/gundala/tools/build_palladium_pack.py
 """
@@ -114,13 +115,12 @@ def build_textures(skin, out_dir):
         return Image.new('RGBA', (64, 64), (0, 0, 0, 0))
 
     def fill_exact(canvas, key, slim=False, row_range=None, keep=None):
-        # Base cube into its own UV region, texel-for-texel.
-        # Layer cube into its own UV region too, but over the base texel: in
-        # Blockbench a transparent layer texel shows the base cube behind it,
-        # and in game that same spot would otherwise show the wearer's own
-        # skin layer (hair, jacket, pants) poking through the suit. Painted
-        # layer texels are copied untouched; only transparent ones take the
-        # base texel that was already visible behind them in Blockbench.
+        # Layer cube texels go into the layer UV region untouched.
+        # The BASE region carries base-under-layer (exactly what Blockbench
+        # renders): Palladium's hide_second_layer hides the shared model's
+        # overlay parts for the whole render, player skin and costume alike,
+        # so the suit's layer art must live on the base parts to stay visible
+        # while the wearer's own hair/jacket/pants layers are hidden.
         (bx, by, w, h, d), (ox, oy) = BOXES[key]
         keep = keep or ('top', 'bottom', 'right', 'front', 'left', 'back')
         base_faces = exact_faces(skin, key, outer=False)
@@ -130,10 +130,10 @@ def build_textures(skin, out_dir):
             base_faces = slim_arm_faces(base_faces)
             layer_faces = slim_arm_faces(layer_faces)
             fw = 3
-        paste_box(canvas, base_faces, (bx, by), fw, h, d, row_range, keep)
-        backed = {name: Image.alpha_composite(base_faces[name], layer_faces[name])
-                  for name in base_faces}
-        paste_box(canvas, backed, (ox, oy), fw, h, d, row_range, keep)
+        carried = {name: Image.alpha_composite(base_faces[name], layer_faces[name])
+                   for name in base_faces}
+        paste_box(canvas, carried, (bx, by), fw, h, d, row_range, keep)
+        paste_box(canvas, layer_faces, (ox, oy), fw, h, d, row_range, keep)
 
     # helmet: Head + Hat Layer, exactly as authored in Blockbench
     tex = blank()
@@ -300,6 +300,11 @@ def build_pack():
             "model_layers": {"normal": "minecraft:player", "slim": "minecraft:player_slim"},
             "textures": f"{NS}:textures/models/empty.png",
             "render_layers": [f"{NS}:{layer}"],
+            # Hide the wearer's own skin second layers (hair, jacket/sleeves,
+            # pants) while this piece is worn, so they cannot poke through
+            # the suit. The suit's layer art is carried on the base parts
+            # (see build_textures), so it stays fully visible.
+            "hide_second_layer": [{"type": "palladium:true"}],
         }
         write_json(os.path.join(PACK, 'assets', NS, 'palladium', 'armor_renderers', f'{item}.json'),
                    renderer)
