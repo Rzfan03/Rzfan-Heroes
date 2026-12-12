@@ -1,15 +1,11 @@
 // Gundala Daya economy for the Palladium port.
-// Daya lives in the tracked scoreboard objective `rzfan_daya` (0-100).
-// Palladium gates abilities with objective_score conditions; this script is
-// the only source of Daya: being struck by lightning while wearing the suit.
+// Daya lives in the scoreboard objective `rzfan_daya` (0-100); Palladium gates
+// abilities with objective_score conditions. This script is the only Daya
+// source: being struck by lightning while wearing the full suit.
 //
-// API notes (verified against kubejs-fabric-2001.6.5):
-//   entity.type              -> "minecraft:lightning_bolt" (String)
-//   entity.runCommandSilent  -> runs the command AS the entity (@s works)
-//   entity.headArmorItem ... -> ItemStack, stack.id is the item id
-//   event.cancel()           -> throws EventExit, so it must be the LAST call
-//   EntityEvents.hurt        -> damage is read-only in this KubeJS build; a
-//                               reduced hit is re-applied as a /damage command
+// All scoreboard work goes through runCommandSilent (the KubeJS entity API),
+// and every server/raw access is guarded: addonpack scripts also run on the
+// client pass, where there is no server and no scoreboard.
 
 const SUIT_ITEMS = [
     'rzfanheroes:gundala_helmet',
@@ -26,6 +22,72 @@ const FATAL_SAVE_COST = 50;
 const FATAL_SAVE_COOLDOWN_TICKS = 1200;
 const STRIKE_RADIUS_SQR = 16;
 
+let serverTick = 0;
+let objectiveEnsured = false;
+let lastStrikeTick = -1000;
+
+function cmd(player, command) {
+    try {
+        return player.runCommandSilent(command);
+    } catch (e) {
+        return 0;
+    }
+}
+
+function ensureObjective(player) {
+    if (objectiveEnsured) return;
+    objectiveEnsured = true;
+    cmd(player, 'scoreboard objectives add ' + OBJECTIVE + ' dummy');
+}
+
+function getDaya(player) {
+    const value = cmd(player, 'scoreboard players get @s ' + OBJECTIVE);
+    return typeof value === 'number' && value > 0 ? Math.floor(value) : 0;
+}
+
+function setDaya(player, value) {
+    ensureObjective(player);
+    const clamped = Math.max(0, Math.min(MAX_DAYA, Math.floor(value)));
+    cmd(player, 'scoreboard players set @s ' + OBJECTIVE + ' ' + clamped);
+}
+
+function toArray(list) {
+    const out = [];
+    try {
+        for (let i = 0; i < list.size(); i++) out.push(list.get(i));
+        return out;
+    } catch (e) {}
+    try {
+        for (let i = 0; i < list.length; i++) out.push(list[i]);
+        return out;
+    } catch (e) {}
+    try {
+        list.forEach((item) => out.push(item));
+    } catch (e) {}
+    return out;
+}
+
+function playersOf(event) {
+    try {
+        const server = event.server;
+        if (server) {
+            try {
+                const list = server.getPlayerList().getPlayers();
+                if (list) return toArray(list);
+            } catch (e) {}
+            try {
+                const list = server.getPlayers();
+                if (list) return toArray(list);
+            } catch (e) {}
+        }
+    } catch (e) {}
+    try {
+        const level = event.level;
+        if (level && level.players) return toArray(level.players);
+    } catch (e) {}
+    return [];
+}
+
 function hasFullSuit(player) {
     try {
         for (let i = 0; i < ARMOR_SLOTS.length; i++) {
@@ -38,40 +100,23 @@ function hasFullSuit(player) {
     }
 }
 
-function objective(player) {
+function isNear(player, bolt) {
     try {
-        return player.server.getScoreboard().getObjective(OBJECTIVE);
+        return player.distanceToSqr(bolt) <= STRIKE_RADIUS_SQR;
     } catch (e) {
-        return null;
+        return true;
     }
 }
 
-function scoreEntry(player) {
-    const obj = objective(player);
-    if (!obj) return null;
-    return player.server.getScoreboard().getOrCreatePlayerScore(
-        player.getScoreboardName(), obj);
-}
-
-function getDaya(player) {
-    try {
-        const score = scoreEntry(player);
-        return score ? score.getScore() : 0;
-    } catch (e) {
-        return 0;
-    }
-}
-
-function setDaya(player, value) {
-    try {
-        const score = scoreEntry(player);
-        if (!score) return;
-        score.setScore(Math.max(0, Math.min(MAX_DAYA, Math.floor(value))));
-    } catch (e) {}
-}
-
-function addDaya(player, amount) {
-    setDaya(player, getDaya(player) + amount);
+function grantStrike(player) {
+    if (serverTick - lastStrikeTick < 20) return;
+    lastStrikeTick = serverTick;
+    const before = getDaya(player);
+    setDaya(player, before + STRIKE_DAYA);
+    // A strike at full Daya becomes extra healing instead of being wasted.
+    cmd(player, 'effect give @s minecraft:instant_health 1 ' + (before >= MAX_DAYA ? 1 : 0) + ' true');
+    try { player.setRemainingFireTicks(0); } catch (e) {}
+    console.info('[gundala] lightning strike: +50 Daya (now ' + getDaya(player) + ')');
 }
 
 function flag(player, key) {
@@ -95,6 +140,14 @@ function damageId(source) {
     return parts.join(' ').toLowerCase();
 }
 
+function playerHealth(player) {
+    try {
+        const health = player.health;
+        if (typeof health === 'number') return health;
+    } catch (e) {}
+    return 20;
+}
+
 function dropPendingFall(player) {
     let amount = 0;
     try {
@@ -102,31 +155,32 @@ function dropPendingFall(player) {
     } catch (e) {}
     if (amount <= 0) return;
     try { player.persistentData.putDouble('gundala_pending_fall', 0); } catch (e) {}
-    // Re-apply the part of the fall that was not absorbed, with the same damage
-    // type so armour/feather-falling still behave like a normal landing.
+    // Re-apply the absorbed remainder as a normal fall hit so armour and
+    // feather falling still behave like a landing.
     setFlag(player, 'gundala_fall_passthrough', true);
     try {
-        player.runCommandSilent('damage @s ' + amount.toFixed(2) + ' minecraft:fall');
+        cmd(player, 'damage @s ' + amount.toFixed(2) + ' minecraft:fall');
     } finally {
         setFlag(player, 'gundala_fall_passthrough', false);
     }
 }
 
-// Serapan Petir: the palladium:damage_immunity ability cancels the strike
-// before any hurt event, so the trigger is the bolt entity itself.
+// Serapan Petir: palladium:damage_immunity cancels the strike damage, so the
+// trigger is the bolt entity itself (plus the hurt path below as a fallback;
+// grantStrike dedupes the two).
 EntityEvents.spawned((event) => {
     const bolt = event.entity;
     if (!bolt || bolt.type !== 'minecraft:lightning_bolt') return;
     try {
-        bolt.server.getPlayerList().getPlayers().forEach((player) => {
-            if (!hasFullSuit(player)) return;
-            if (player.distanceToSqr(bolt) > STRIKE_RADIUS_SQR) return;
-            const before = getDaya(player);
-            addDaya(player, STRIKE_DAYA);
-            // A strike at full Daya is converted into extra healing instead of
-            // being thrown away.
-            player.heal(before >= MAX_DAYA ? 4 : 2);
-            player.setRemainingFireTicks(0);
+        const players = playersOf(event);
+        if (players.length === 0) return;
+        players.forEach((player) => {
+            if (!isNear(player, bolt)) return;
+            if (!hasFullSuit(player)) {
+                console.info('[gundala] strike ignored: full suit not worn');
+                return;
+            }
+            grantStrike(player);
         });
     } catch (e) {
         console.warn('[gundala] strike handler error: ' + e);
@@ -146,9 +200,12 @@ EntityEvents.hurt((event) => {
         const damage = event.damage;
         const daya = getDaya(player);
 
-        // Palladium already blocks lightning damage; do not treat it as a
-        // lethal hit here.
-        if (id.indexOf('lightning') !== -1) return;
+        // Lightning: Palladium's immunity already blocks the damage, but if
+        // this handler still sees the hit, count it as a strike.
+        if (id.indexOf('lightning') !== -1) {
+            grantStrike(player);
+            return;
+        }
         if (damage <= 0) return;
 
         // Fall Recovery: absorb up to 75%, paid with 2 Daya per avoided point.
@@ -157,19 +214,17 @@ EntityEvents.hurt((event) => {
             const cost = Math.ceil(absorbed * 2);
             const remaining = damage - absorbed;
             setDaya(player, daya - cost);
-            if (remaining <= 0) {
-                cancel = true;
-                return;
+            if (remaining > 0) {
+                try { player.persistentData.putDouble('gundala_pending_fall', remaining); } catch (e) {}
             }
-            try { player.persistentData.putDouble('gundala_pending_fall', remaining); } catch (e) {}
             cancel = true;
             return;
         }
 
         // Fatal Save: survive a lethal non-void hit for 50 Daya (60 s cooldown).
         const voids = id.indexOf('outofworld') !== -1 || id.indexOf('generickill') !== -1;
-        if (!voids && daya >= FATAL_SAVE_COST && damage >= player.health) {
-            const now = player.level().getGameTime();
+        if (!voids && daya >= FATAL_SAVE_COST && damage >= playerHealth(player)) {
+            let now = serverTick;
             let readyAt = 0;
             try { readyAt = player.persistentData.getLong('gundala_fatal_ready'); } catch (e) {}
             if (now >= readyAt) {
@@ -178,11 +233,10 @@ EntityEvents.hurt((event) => {
                     player.persistentData.putLong('gundala_fatal_ready',
                         now + FATAL_SAVE_COOLDOWN_TICKS);
                 } catch (e) {}
-                player.setHealth(4);
-                player.runCommandSilent(
-                    'execute at @s run particle minecraft:end_rod ~ ~1 ~ 1.2 1.2 1.2 0.1 60 force');
-                player.runCommandSilent(
-                    'playsound minecraft:entity.lightning_bolt.thunder player @s ~ ~ ~ 0.7 1.4');
+                try { player.setHealth(4); } catch (e) {}
+                cmd(player, 'particle minecraft:end_rod ~ ~1 ~ 1.2 1.2 1.2 0.1 60 force');
+                cmd(player, 'playsound minecraft:entity.lightning_bolt.thunder player @s ~ ~ ~ 0.7 1.4');
+                console.info('[gundala] Fatal Save triggered');
                 cancel = true;
             }
         }
@@ -195,12 +249,14 @@ EntityEvents.hurt((event) => {
 });
 
 // Daya decay is 0.5/s (1 point every 2 s) and applies with or without the suit.
-// Addonpack scripts are also parsed for the client, where ServerEvents is not a
-// valid script type, so registering it there throws -- that is expected.
+// Addonpack scripts are also parsed for the client, where ServerEvents is not
+// a valid script type, so registering it there throws -- that is expected.
 try {
     ServerEvents.tick((event) => {
+        serverTick++;
         try {
-            event.server.getPlayers().forEach((player) => {
+            const players = playersOf(event);
+            players.forEach((player) => {
                 dropPendingFall(player);
                 if (event.tick % 40 !== 0) return;
                 const daya = getDaya(player);

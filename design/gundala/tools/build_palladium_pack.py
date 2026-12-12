@@ -142,19 +142,23 @@ def build_textures(skin, out_dir):
     def blank():
         return Image.new('RGBA', (64, 64), (0, 0, 0, 0))
 
-    def fill_pair(canvas, key, faces=None, slim=False, row_range=None, keep=None):
+    def fill_pair(canvas, key, faces=None, slim=False, row_range=None, keep=None, only=None):
         (bx, by, w, h, d), (ox, oy) = BOXES[key]
         faces = faces or comp[key]
         keep = keep or ('top', 'bottom', 'right', 'front', 'left', 'back')
         if slim and key in ('arm_r', 'arm_l'):
             faces = slim_arm_faces(faces)
             w = 3
-        paste_box(canvas, faces, (bx, by), w, h, d, row_range, keep)
-        paste_box(canvas, faces, (ox, oy), w, h, d, row_range, keep)
+        if only != 'outer':
+            paste_box(canvas, faces, (bx, by), w, h, d, row_range, keep)
+        if only != 'base':
+            paste_box(canvas, faces, (ox, oy), w, h, d, row_range, keep)
 
-    # helmet: head only (base + hat regions)
+    # helmet: hat region only, like the Cyclops visor. Painting the base head
+    # too stacks two shells (exact head + inflated hat) and reads as an
+    # oversized helmet; the hat shell alone is the vanilla helmet fit.
     tex = blank()
-    fill_pair(tex, 'head')
+    fill_pair(tex, 'head', only='outer')
     tex.save(os.path.join(out_dir, 'gundala_costume_helmet.png'))
 
     # chestplate: body + both arms (wide & slim)
@@ -289,13 +293,13 @@ def build_pack():
         "items": [],
     })
 
-    # ---- items (diamond-tier armor)
+    # ---- items (iron tier, exactly like the working Cyclops set)
     for piece, slot in (('gundala_helmet', 'helmet'), ('gundala_chestplate', 'chestplate'),
                         ('gundala_leggings', 'leggings'), ('gundala_boots', 'boots')):
         write_json(os.path.join(PACK, 'addon', NS, 'items', f'{piece}.json'), {
             "type": "palladium:armor",
             "slot": slot,
-            "armor_material": "minecraft:diamond",
+            "armor_material": "minecraft:iron",
             "max_stack_size": 1,
             "creative_mode_tab": f"{NS}:rzfan_heroes",
         })
@@ -312,12 +316,18 @@ def build_pack():
         'gundala_boots': 'gundala_costume_boots',
     }
     for item, layer in renderers.items():
-        write_json(os.path.join(PACK, 'assets', NS, 'palladium', 'armor_renderers', f'{item}.json'), {
+        renderer = {
             "model_type": "minecraft:player",
             "model_layers": {"normal": "minecraft:player", "slim": "minecraft:player_slim"},
             "textures": f"{NS}:textures/models/empty.png",
             "render_layers": [f"{NS}:{layer}"],
-        })
+        }
+        if item == 'gundala_helmet':
+            # The costume lives only in the hat region, so the wearer's own
+            # skin hat must not poke out around it.
+            renderer["hide_second_layer"] = [{"type": "palladium:true"}]
+        write_json(os.path.join(PACK, 'assets', NS, 'palladium', 'armor_renderers', f'{item}.json'),
+                   renderer)
 
     def skin_layer(texture):
         return {"type": "palladium:skin_overlay", "render_type": "solid", "texture": texture}
