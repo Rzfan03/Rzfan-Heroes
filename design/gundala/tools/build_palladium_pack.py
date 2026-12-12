@@ -25,8 +25,9 @@ repack the arm faces to 3-wide boxes (depth stays 4, like the player slim
 model), which a slim player model requires.
 
 While the full set is worn, a palladium:skin_change ability also replaces the
-wearer's own skin with this same Gundala skin (wide or slim variant by player
-model type). That is what removes the wearer's hair/jacket/pants layers from
+wearer's own skin with this same Gundala skin (model_type "keep" -- slim
+models sample the wide arm faces cropped to 3 wide at the same origins out of
+the box). That removes the wearer's hair/jacket/pants layers from
 poking through the suit: the skin underneath is the suit's own skin, so its
 layers and the costume's layers coincide. (Palladium's hide_second_layer
 cannot do this job here -- it hides the shared model's overlay parts for the
@@ -157,19 +158,10 @@ def build_textures(skin, out_dir):
         fill_exact(tex, key, row_range=(8, 12), keep=('bottom', 'right', 'front', 'left', 'back'))
     tex.save(os.path.join(out_dir, 'gundala_costume_boots.png'))
 
-    # Forced player skins for palladium:skin_change while the full set is
-    # worn: the wide skin as-is, plus a slim-arm repack for slim players.
+    # Forced player skin for palladium:skin_change while the full set is
+    # worn (model_type "keep" -- slim models sample the same arm origins
+    # cropped to 3 wide, so this one wide skin serves both model types).
     skin.save(os.path.join(out_dir, 'gundala_skin.png'))
-    slim_skin = skin.copy()
-    clear = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
-    for cx, cy in ((40, 16), (40, 32), (32, 48), (48, 48)):
-        slim_skin.paste(clear, (cx, cy))
-    for key in ('arm_r', 'arm_l'):
-        (bx, by, w, h, d), (ox, oy) = BOXES[key]
-        for outer, origin in ((False, (bx, by)), (True, (ox, oy))):
-            paste_box(slim_skin, slim_arm_faces(exact_faces(skin, key, outer=outer)),
-                      origin, 3, h, d)
-    slim_skin.save(os.path.join(out_dir, 'gundala_skin_slim.png'))
 
     # vanilla armor texture replacement (transparent) -- copied from RzfanUniverse
     src_empty = os.path.join(RU_PACK, 'assets', 'ru', 'textures', 'models', 'empty.png')
@@ -419,23 +411,20 @@ def build_pack():
     abilities["serapan_petir"] = ab
 
     # While the full set is worn, replace the wearer's own skin with the
-    # Gundala skin itself (variant by player model type). This removes the
-    # wearer's hair/jacket/pants layers from poking through the suit without
-    # hiding the suit's own second layers.
-    for skin_name, skin_tex, model_type, enabling in (
-        ("gundala_skin_wide", f"{NS}:textures/models/gundala_skin.png", "normal",
-         [{"type": "palladium:not", "conditions": [{"type": "palladium:small_arms"}]}]),
-        ("gundala_skin_slim", f"{NS}:textures/models/gundala_skin_slim.png", "slim",
-         [{"type": "palladium:small_arms"}]),
-    ):
-        ab = ability_base('null', 'minecraft:lightning_rod', bar_color='light_gray',
-                          hidden=True, hidden_in_bar=True)
-        ab["type"] = "palladium:skin_change"
-        ab["texture"] = skin_tex
-        ab["model_type"] = model_type
-        ab["priority"] = 10
-        ab["conditions"] = {"enabling": enabling, "unlocking": FULL_SET_UNLOCK}
-        abilities[skin_name] = ab
+    # Gundala skin itself. This removes the wearer's hair/jacket/pants layers
+    # from poking through the suit without hiding the suit's own second
+    # layers. model_type "keep": a slim player model samples the wide skin's
+    # arm faces at the same origins cropped to 3 wide, which is exactly the
+    # slim layout, so one texture serves both model types. (The small_arms
+    # condition is not applicable in ability data and breaks power parsing.)
+    ab = ability_base('null', 'minecraft:lightning_rod', bar_color='light_gray',
+                      hidden=True, hidden_in_bar=True)
+    ab["type"] = "palladium:skin_change"
+    ab["texture"] = f"{NS}:textures/models/gundala_skin.png"
+    ab["model_type"] = "keep"
+    ab["priority"] = 10
+    ab["conditions"] = {"enabling": [], "unlocking": FULL_SET_UNLOCK}
+    abilities["gundala_skin"] = ab
 
     abilities["lightning_fist"] = beam_ability(
         "Lightning Fist", "minecraft:lightning_rod", "gundala_fist", 10, 4.5,
